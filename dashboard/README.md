@@ -26,8 +26,8 @@ Import the repository and deploy. The `vercel.json` in the repository root build
 | Token discoveries | `token-table.tsx` | Every evaluated token with status and reason, age, liquidity, volume, top 10 holders, authorities, explorer links |
 | Smart money | `whale-activity.tsx` | Buys and sells from tracked wallets in SOL and USD, with transaction links |
 | Alerts | `alerts-feed.tsx` | Mirror of the Telegram alerts, filterable by type |
-| Watchlist and detail | `watchlist.tsx`, `token-detail.tsx` | Pinned tokens; selecting a token opens price chart, filter checks, holders, transactions and social mentions |
-| Filters and config | `config-overview.tsx` | Active thresholds, watched wallets, X accounts and keywords (read only) |
+| Watchlist and detail | `token-table.tsx`, `token-detail.tsx` | Star a token and use the Pinned filter; selecting a token opens price chart, filter checks, authorities, holders, transactions and social mentions |
+| Settings | `config-overview.tsx` | Opens from the top bar: source status, active thresholds, watched wallets, X accounts and keywords (read only) |
 
 Below 1280px the panels switch to one at a time with a bottom navigation bar.
 

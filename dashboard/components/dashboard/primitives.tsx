@@ -7,13 +7,13 @@ import { cn } from "@/lib/utils";
 import { links, shortAddr } from "@/lib/format";
 import type { TokenStatus } from "@/lib/types";
 
-export function Panel({ title, count, actions, toolbar, className, children }: {
-  title: string; count?: number | string; actions?: ReactNode; toolbar?: ReactNode; className?: string; children: ReactNode;
+export function Panel({ title, heading, count, actions, toolbar, className, children }: {
+  title: string; heading?: ReactNode; count?: number | string; actions?: ReactNode; toolbar?: ReactNode; className?: string; children: ReactNode;
 }) {
   return (
     <section aria-label={title} className={cn("flex min-h-0 min-w-0 flex-col rounded-md border bg-card", className)}>
       <header className="flex h-9 shrink-0 items-center gap-2 border-b px-3">
-        <h2 className="label text-foreground">{title}</h2>
+        {heading ?? <h2 className="label text-foreground">{title}</h2>}
         {count !== undefined && <span className="num text-[0.6875rem] text-muted-foreground">{count}</span>}
         <div className="ml-auto flex items-center gap-1">{actions}</div>
       </header>
@@ -215,5 +215,22 @@ export function Sparkline({ values, width = 64, height = 20, className }: { valu
     <svg aria-hidden width={width} height={height} viewBox={`0 0 ${width} ${height}`} className={cn("shrink-0", className)}>
       <polyline points={pts} fill="none" strokeWidth="1.25" strokeLinejoin="round" stroke={up ? "var(--positive)" : "var(--negative)"} />
     </svg>
+  );
+}
+
+export function AuthorityMark({ label, revoked }: { label: string; revoked: boolean | null }) {
+  const text = revoked === null ? "not checked" : revoked ? "revoked" : "active";
+  return (
+    <span
+      title={`${label} authority: ${text}`}
+      className={cn("inline-flex h-[1.125rem] items-center gap-1 rounded-sm border px-1 text-[0.6875rem] whitespace-nowrap",
+        revoked === null && "border-border-strong text-faint",
+        revoked === true && "border-positive/40 text-positive",
+        revoked === false && "border-negative/40 bg-negative-soft text-negative-text")}
+    >
+      {label[0]}
+      <span aria-hidden>{revoked === null ? "–" : revoked ? "✓" : "✕"}</span>
+      <span className="sr-only">{label} authority {text}</span>
+    </span>
   );
 }

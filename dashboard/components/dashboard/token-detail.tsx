@@ -3,10 +3,9 @@
 import { useId, type ReactNode } from "react";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
-import { amount, count, duration, links, pct, price, shortAddr, signedPct, usd } from "@/lib/format";
+import { amount, count, duration, links, pct, price, shortAddr, signedPct, usd, checkLabel, plainReason } from "@/lib/format";
 import type { SocialPost, Token } from "@/lib/types";
-import { CopyButton, ExtLink, PinButton, StatusBadge, TokenLinks } from "./primitives";
-import { AuthorityMark } from "./token-table";
+import { AuthorityMark, CopyButton, ExtLink, PinButton, StatusBadge, TokenLinks } from "./primitives";
 
 function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
   return (
@@ -90,7 +89,7 @@ export function TokenDetail({ token, posts, now, pinned, onTogglePin, onClose }:
               </div>
               {token.reason && (
                 <p className={cn("mt-2 rounded-sm border px-2 py-1.5 text-xs [overflow-wrap:anywhere]", token.status === "rejected" ? "border-negative/40 bg-negative-soft text-negative-text" : "border-border-strong text-muted-foreground")}>
-                  {token.reason}
+                  {plainReason(token.reason)}
                 </p>
               )}
             </header>
@@ -118,7 +117,7 @@ export function TokenDetail({ token, posts, now, pinned, onTogglePin, onClose }:
                     <li key={c.name} className="flex items-baseline gap-2">
                       <span aria-hidden className={cn("w-3 shrink-0 text-center", c.passed ? "text-positive" : "text-negative-text")}>{c.passed ? "✓" : "✕"}</span>
                       <span className="sr-only">{c.passed ? "Passed" : "Failed"}:</span>
-                      <span className="num shrink-0 text-xs">{c.name}</span>
+                      <span className="shrink-0 text-xs">{checkLabel(c.name)}</span>
                       <span className="ml-auto min-w-0 text-right text-xs text-muted-foreground [overflow-wrap:anywhere]">{c.detail}</span>
                     </li>
                   ))}

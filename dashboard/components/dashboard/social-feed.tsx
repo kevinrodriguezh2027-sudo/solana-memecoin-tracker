@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { duration, shortAddr } from "@/lib/format";
@@ -9,8 +9,8 @@ import { Avatar, CopyButton, EmptyState, ExtLink, Panel, Segmented, SkeletonRows
 
 type Mode = "all" | "matched";
 
-export function SocialFeed({ posts, now, onSelectMint, className }: {
-  posts: SocialPost[] | null; now: number; onSelectMint: (mint: string) => void; className?: string;
+export function SocialFeed({ posts, now, onSelectMint, className, heading }: {
+  posts: SocialPost[] | null; heading?: ReactNode; now: number; onSelectMint: (mint: string) => void; className?: string;
 }) {
   const [mode, setMode] = useState<Mode>("all");
   const [query, setQuery] = useState("");
@@ -24,9 +24,8 @@ export function SocialFeed({ posts, now, onSelectMint, className }: {
   return (
     <Panel
       title="Social feed"
-      count={posts ? shown.length : undefined}
+      heading={heading}
       className={className}
-      actions={<span className="text-[0.6875rem] text-faint">J7Tracker</span>}
       toolbar={
         <>
           <Segmented label="Post filter" value={mode} onChange={setMode} options={[{ value: "all", label: "All" }, { value: "matched", label: "Matched", count: posts?.filter(matched).length }]} />
@@ -61,12 +60,11 @@ export function SocialFeed({ posts, now, onSelectMint, className }: {
                     </ExtLink>
                   </div>
                   {p.text
-                    ? <p className="mt-0.5 line-clamp-6 whitespace-pre-line [overflow-wrap:anywhere]">{p.text.replace(/\n{3,}/g, "\n\n")}</p>
+                    ? <p className="mt-0.5 line-clamp-4 whitespace-pre-line [overflow-wrap:anywhere]">{p.text.replace(/\n{3,}/g, "\n\n")}</p>
                     : <p className="mt-0.5 text-muted-foreground">No text in this post.</p>}
                   {(isMatch || p.contractAddresses.length > 0) && (
                     <div className="mt-1.5 flex flex-wrap items-center gap-1">
-                      {p.matchedHandle && <Tag tone="highlight">Watched</Tag>}
-                      {p.matchedKeywords.map((k) => <Tag key={k} tone="highlight">{k}</Tag>)}
+                      {isMatch && <Tag tone="highlight">{p.matchedHandle ? "Watched account" : `Keyword: ${p.matchedKeywords[0]}`}</Tag>}
                       {p.contractAddresses.map((ca) => (
                         <span key={ca} className="inline-flex items-center gap-0.5">
                           <button

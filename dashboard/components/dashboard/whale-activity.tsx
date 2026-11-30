@@ -18,7 +18,7 @@ export function WhaleActivity({ trades, now, onSelectMint, className }: {
 
   return (
     <Panel
-      title="Smart money"
+      title="Whale trades"
       count={trades ? shown.length : undefined}
       className={className}
       actions={<Segmented label="Trade side" value={side} onChange={setSide} options={[{ value: "all", label: "All" }, { value: "buy", label: "Buys" }, { value: "sell", label: "Sells" }]} />}
@@ -28,17 +28,15 @@ export function WhaleActivity({ trades, now, onSelectMint, className }: {
           ? <EmptyState title="No wallet activity yet" hint="Add wallets under wallets.tracked in config.yaml to see their trades here." />
           : <EmptyState title={`No ${side}s in the recent trades`} />
       ) : (
-        <table className="w-full min-w-[36rem] border-separate border-spacing-0">
+        <table className="w-full min-w-[26rem] border-separate border-spacing-0">
           <thead>
             <tr className="[&>th]:border-b">
               <th className={TH}>Side</th>
               <th className={TH}>Wallet</th>
               <th className={TH}>Token</th>
-              <th className={cn(TH, "text-right")}>Amount</th>
               <th className={cn(TH, "text-right")}>SOL</th>
               <th className={cn(TH, "text-right")}>USD</th>
               <th className={cn(TH, "text-right")}>Time</th>
-              <th className={TH}>Tx</th>
             </tr>
           </thead>
           <tbody>
@@ -55,11 +53,9 @@ export function WhaleActivity({ trades, now, onSelectMint, className }: {
                     {t.symbol}
                   </button>
                 </td>
-                <td className={cn(TD, "num text-right text-muted-foreground")}>{amount(t.tokenAmount)}</td>
                 <td className={cn(TD, "num text-right")}>{amount(t.sol)}</td>
                 <td className={cn(TD, "num text-right text-muted-foreground")}>{usd(t.usd)}</td>
-                <td className={cn(TD, "num text-right whitespace-nowrap text-muted-foreground")}>{duration(now - t.ts)}</td>
-                <td className={TD}><ExtLink href={links.solscanTx(t.signature)} className="num text-xs" title="Open transaction on Solscan">{shortAddr(t.signature, 4, 4)}</ExtLink></td>
+                <td className={cn(TD, "text-right whitespace-nowrap")}><ExtLink href={links.solscanTx(t.signature)} className="num text-xs" title="Open transaction on Solscan">{duration(now - t.ts)}</ExtLink></td>
               </tr>
             ))}
           </tbody>
