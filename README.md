@@ -108,6 +108,10 @@ The JWT lasts about 12 hours. An hour before expiry, or on "Invalid token", the 
 
 **Not yet verified against a real J7 account.** The connection, the "Invalid token" rejection and the refresh endpoint were tested without credentials; the post payload fields and the refresh response were read from J7's web client.
 
+## Dashboard
+
+A web dashboard lives in [`dashboard/`](dashboard/README.md). It deploys to Vercel as is and shows placeholder data until the bot exposes an HTTP API.
+
 ## Layout
 
 ```
