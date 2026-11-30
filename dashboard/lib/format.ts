@@ -66,3 +66,25 @@ export const links = {
   solscanTx: (sig: string) => `https://solscan.io/tx/${sig}`,
   solscanAccount: (addr: string) => `https://solscan.io/account/${addr}`,
 };
+
+const CHECK_LABEL: Record<string, string> = {
+  liquidity: "Liquidity", age: "Age", volume_h1: "1h volume", txns_h1: "1h trades", mint_authority: "Mint authority",
+  freeze_authority: "Freeze authority", top10_holders: "Top 10 holders", pair: "Pair",
+};
+
+/** Human label for a bot check name such as `top10_holders`. */
+export function checkLabel(name: string): string {
+  return CHECK_LABEL[name] ?? name.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+}
+
+/** Turn the bot's reason string (`top10_holders: 74.6% > max 30%; ...`) into plain words. */
+export function plainReason(reason: string): string {
+  return reason
+    .split(/;\s*/)
+    .map((part) => {
+      const m = part.match(/^([a-z0-9_]+):\s*(.*)$/);
+      const text = (m ? (m[1] === "pair" ? m[2].replace(/^./, (c) => c.toUpperCase()) : `${checkLabel(m[1])} ${m[2]}`) : part).replace(/\s*\([^)]*\)/g, "");
+      return text.replace(" > max ", ", limit ").replace(" < min ", ", needs ");
+    })
+    .join(" · ");
+}

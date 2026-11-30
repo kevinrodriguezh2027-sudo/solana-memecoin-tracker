@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { clock } from "@/lib/format";
 import type { Alert, AlertType } from "@/lib/types";
 import { EmptyState, Panel, Segmented, SkeletonRows, Tag } from "./primitives";
@@ -8,16 +8,15 @@ import { EmptyState, Panel, Segmented, SkeletonRows, Tag } from "./primitives";
 type Filter = "all" | AlertType;
 const TYPE_LABEL: Record<AlertType, string> = { token: "Token", whale: "Whale", social: "Social", system: "System" };
 
-export function AlertsFeed({ alerts, onSelectMint, className }: { alerts: Alert[] | null; onSelectMint: (mint: string) => void; className?: string }) {
+export function AlertsFeed({ alerts, onSelectMint, className, heading }: { alerts: Alert[] | null; heading?: ReactNode; onSelectMint: (mint: string) => void; className?: string }) {
   const [filter, setFilter] = useState<Filter>("all");
   const shown = (alerts ?? []).filter((a) => filter === "all" || a.type === filter);
 
   return (
     <Panel
       title="Alerts"
-      count={alerts ? shown.length : undefined}
+      heading={heading}
       className={className}
-      actions={<span className="text-[0.6875rem] text-faint">Telegram mirror</span>}
       toolbar={
         <Segmented label="Alert type" value={filter} onChange={setFilter} options={[
           { value: "all", label: "All" }, { value: "token", label: "Token" }, { value: "whale", label: "Whale" },

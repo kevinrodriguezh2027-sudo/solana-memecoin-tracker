@@ -3,28 +3,11 @@
 import { useMemo, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { duration, pct, usd } from "@/lib/format";
+import { duration, plainReason, usd } from "@/lib/format";
 import type { Token, TokenStatus } from "@/lib/types";
-import { Address, EmptyState, Panel, PinButton, Segmented, SkeletonRows, StatusBadge, TokenLinks } from "./primitives";
+import { EmptyState, Panel, PinButton, Segmented, SkeletonRows, StatusBadge } from "./primitives";
 
-type Filter = "all" | TokenStatus;
-
-export function AuthorityMark({ label, revoked }: { label: string; revoked: boolean | null }) {
-  const text = revoked === null ? "not checked" : revoked ? "revoked" : "active";
-  return (
-    <span
-      title={`${label} authority: ${text}`}
-      className={cn("inline-flex h-[1.125rem] items-center gap-1 rounded-sm border px-1 text-[0.6875rem] whitespace-nowrap",
-        revoked === null && "border-border-strong text-faint",
-        revoked === true && "border-positive/40 text-positive",
-        revoked === false && "border-negative/40 bg-negative-soft text-negative-text")}
-    >
-      {label[0]}
-      <span aria-hidden>{revoked === null ? "–" : revoked ? "✓" : "✕"}</span>
-      <span className="sr-only">{label} authority {text}</span>
-    </span>
-  );
-}
+type Filter = "all" | "pinned" | TokenStatus;
 
 const TH = "label sticky top-0 z-10 bg-card px-2 py-2 text-left font-medium whitespace-nowrap first:pl-3 last:pr-3";
 const TD = "px-2 py-1.5 align-middle first:pl-3 last:pr-3";
@@ -44,12 +27,12 @@ export function TokenTable({ tokens, now, pinned, onTogglePin, onSelect, selecte
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return (tokens ?? []).filter((t) => (filter === "all" || t.status === filter) && (!q || t.symbol.toLowerCase().includes(q) || t.name.toLowerCase().includes(q) || t.mint.toLowerCase().includes(q)));
-  }, [tokens, filter, query]);
+    return (tokens ?? []).filter((t) => (filter === "all" || (filter === "pinned" ? pinned.includes(t.mint) : t.status === filter)) && (!q || t.symbol.toLowerCase().includes(q) || t.name.toLowerCase().includes(q) || t.mint.toLowerCase().includes(q)));
+  }, [tokens, filter, query, pinned]);
 
   return (
     <Panel
-      title="Token discoveries"
+      title="New tokens"
       count={tokens ? shown.length : undefined}
       className={className}
       toolbar={
@@ -59,6 +42,7 @@ export function TokenTable({ tokens, now, pinned, onTogglePin, onSelect, selecte
             { value: "passed", label: "Passed", count: tokens ? counts.passed : undefined },
             { value: "deferred", label: "Deferred", count: tokens ? counts.deferred : undefined },
             { value: "rejected", label: "Rejected", count: tokens ? counts.rejected : undefined },
+            { value: "pinned", label: "Pinned", count: tokens ? tokens.filter((t) => pinned.includes(t.mint)).length : undefined },
           ]} />
           <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Ticker, name or mint" aria-label="Search tokens" className="h-7 min-w-32 flex-1 text-base md:text-xs xl:max-w-56 xl:ml-auto max-xl:h-9" />
         </>
@@ -67,20 +51,18 @@ export function TokenTable({ tokens, now, pinned, onTogglePin, onSelect, selecte
       {!tokens ? <SkeletonRows rows={9} /> : shown.length === 0 ? (
         tokens.length === 0
           ? <EmptyState title="No tokens discovered yet" hint="New pairs from DexScreener and Helius show up here as the bot evaluates them." />
-          : <EmptyState title="No tokens match" hint="Clear the search or pick another status." />
+          : filter === "pinned" && !query.trim()
+            ? <EmptyState title="Nothing pinned" hint="Use the star on a token to keep it here." />
+            : <EmptyState title="No tokens match" hint="Clear the search or pick another filter." />
       ) : (
-        <table className="w-full min-w-[46rem] border-separate border-spacing-0">
+        <table className="w-full sm:min-w-[30rem] border-separate border-spacing-0">
           <thead>
             <tr className="[&>th]:border-b">
               <th className={cn(TH, "w-8")}><span className="sr-only">Pin</span></th>
               <th className={TH}>Token</th>
               <th className={TH}>Status</th>
-              <th className={cn(TH, "text-right")}>Age</th>
+              <th className={cn(TH, "text-right max-sm:hidden")}>Age</th>
               <th className={cn(TH, "text-right")}>Liquidity</th>
-              <th className={cn(TH, "text-right")}>Vol 1h</th>
-              <th className={cn(TH, "text-right")}>Top 10</th>
-              <th className={TH}>Authority</th>
-              <th className={TH}>Links</th>
             </tr>
           </thead>
           <tbody>
@@ -91,30 +73,20 @@ export function TokenTable({ tokens, now, pinned, onTogglePin, onSelect, selecte
                 className={cn("row-enter cursor-pointer transition-colors duration-100 hover:bg-surface-raised [&>td]:border-b", selected === t.mint && "bg-surface-raised")}
               >
                 <td className={TD}><PinButton pinned={pinned.includes(t.mint)} onToggle={() => onTogglePin(t.mint)} symbol={t.symbol} /></td>
-                <td className={cn(TD, "max-w-52")}>
+                <td className={cn(TD, "max-w-28 py-2.5 sm:max-w-52")}>
                   <button type="button" onClick={(e) => { e.stopPropagation(); onSelect(t.mint); }} className="block max-w-full rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     <span className="flex items-baseline gap-1.5">
                       <span className="truncate font-medium" title={t.symbol}>{t.symbol}</span>
-                      <span className="min-w-0 shrink-[3] truncate text-xs text-muted-foreground" title={t.name}>{t.name}</span>
+                      <span className="min-w-0 shrink-[3] truncate text-xs text-muted-foreground max-sm:hidden" title={t.name}>{t.name}</span>
                     </span>
                   </button>
-                  <Address value={t.mint} label={`Copy ${t.symbol} mint address`} />
                 </td>
-                <td className={cn(TD, "max-w-56")}>
+                <td className={cn(TD, "max-w-32 sm:max-w-72")}>
                   <StatusBadge status={t.status} />
-                  {t.reason && <p className="mt-0.5 truncate text-xs text-muted-foreground" title={t.reason}>{t.reason}</p>}
+                  {t.reason && <p className="mt-0.5 truncate text-xs text-muted-foreground" title={plainReason(t.reason)}>{plainReason(t.reason)}</p>}
                 </td>
-                <td className={cn(TD, "num text-right whitespace-nowrap")}>{duration(t.pairCreatedAt === null ? null : now - t.pairCreatedAt)}</td>
+                <td className={cn(TD, "num text-right whitespace-nowrap max-sm:hidden")}>{duration(t.pairCreatedAt === null ? null : now - t.pairCreatedAt)}</td>
                 <td className={cn(TD, "num text-right")}>{usd(t.liquidityUsd)}</td>
-                <td className={cn(TD, "num text-right")}>{usd(t.volumeH1)}</td>
-                <td className={cn(TD, "num text-right")}>{pct(t.top10Pct)}</td>
-                <td className={TD}>
-                  <span className="flex gap-1">
-                    <AuthorityMark label="Mint" revoked={t.mintAuthorityRevoked} />
-                    <AuthorityMark label="Freeze" revoked={t.freezeAuthorityRevoked} />
-                  </span>
-                </td>
-                <td className={TD}><TokenLinks mint={t.mint} /></td>
               </tr>
             ))}
           </tbody>
