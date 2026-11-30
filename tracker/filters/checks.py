@@ -5,6 +5,7 @@ import time
 
 from ..config import FilterConfig
 from ..models import CheckResult, MintInfo, PairInfo
+from .rugcheck import RugReport
 
 
 def check_pair_exists(pair: PairInfo | None) -> CheckResult:
@@ -82,3 +83,55 @@ def check_top10(pct: float, cfg: FilterConfig) -> CheckResult:
     if pct > cfg.max_top10_holders_pct:
         return CheckResult("top10_holders", False, f"{pct:.1f}% > max {cfg.max_top10_holders_pct:g}%")
     return CheckResult("top10_holders", True, f"{pct:.1f}%")
+
+
+def check_market_structure(pair: PairInfo, cfg: FilterConfig) -> list[CheckResult]:
+    out = []
+    fdv = pair.fdv_usd or pair.market_cap_usd
+    if cfg.min_liquidity_to_fdv is not None and fdv:
+        ratio = pair.liquidity_usd / fdv
+        ok = ratio >= cfg.min_liquidity_to_fdv
+        detail = f"{ratio:.1%}" if ok else f"{ratio:.1%} < min {cfg.min_liquidity_to_fdv:.0%}"
+        out.append(CheckResult("liquidity_to_fdv", ok, detail, retryable=not ok))
+    if cfg.max_volume_to_liquidity_h1 is not None and pair.liquidity_usd > 0:
+        ratio = pair.volume_h1 / pair.liquidity_usd
+        ok = ratio <= cfg.max_volume_to_liquidity_h1
+        detail = f"{ratio:.1f}x" if ok else f"{ratio:.1f}x > max {cfg.max_volume_to_liquidity_h1:g}x"
+        out.append(CheckResult("volume_to_liquidity", ok, detail, retryable=not ok))
+    return out
+
+
+def check_rugcheck(report: RugReport | None, cfg: FilterConfig) -> list[CheckResult]:
+    """Missing data never passes: an unknown LP lock is treated the same as an unlocked one."""
+    rc = cfg.rugcheck
+    if report is None:
+        return [CheckResult("rugcheck", False, "no RugCheck report yet", retryable=True)]
+    if report.rugged:
+        return [CheckResult("rugcheck", False, "flagged as rugged")]
+    out = []
+    if rc.reject_danger_flags and report.dangers:
+        out.append(CheckResult("danger_flags", False, ", ".join(report.dangers)))
+    if report.score is None:
+        out.append(CheckResult("risk_score", False, "unknown", retryable=True))
+    elif report.score > rc.max_risk_score:
+        out.append(CheckResult("risk_score", False, f"{report.score:g} > max {rc.max_risk_score:g}"))
+    else:
+        out.append(CheckResult("risk_score", True, f"{report.score:g}"))
+    if report.lp_locked_pct is None:
+        out.append(CheckResult("lp_locked", False, "unknown", retryable=True))
+    elif report.lp_locked_pct < rc.min_lp_locked_pct:
+        out.append(CheckResult("lp_locked", False, f"{report.lp_locked_pct:.0f}% < min {rc.min_lp_locked_pct:g}%"))
+    else:
+        out.append(CheckResult("lp_locked", True, f"{report.lp_locked_pct:.0f}%"))
+    if report.creator_pct is None:
+        out.append(CheckResult("dev_holdings", False, "unknown", retryable=True))
+    elif report.creator_pct > rc.max_creator_pct:
+        out.append(CheckResult("dev_holdings", False, f"{report.creator_pct:.1f}% > max {rc.max_creator_pct:g}%"))
+    else:
+        out.append(CheckResult("dev_holdings", True, f"{report.creator_pct:.1f}%"))
+    if report.insider_pct > rc.max_insider_pct:
+        out.append(CheckResult("insiders", False, f"{report.insider_networks} linked wallet network(s) hold "
+                                                  f"{report.insider_pct:.1f}% > max {rc.max_insider_pct:g}%"))
+    else:
+        out.append(CheckResult("insiders", True, f"{report.insider_pct:.1f}%"))
+    return out

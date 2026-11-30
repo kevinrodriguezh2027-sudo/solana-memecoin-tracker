@@ -66,9 +66,18 @@ Non-secret settings live in [`config.yaml`](config.yaml). Unknown keys are an er
 | `exclude_holder_owners` | Raydium authorities, burn | Not counted as holders. Pair addresses are excluded automatically. |
 | `min_age_minutes` / `max_age_minutes` | `5` / `1440` | Pair age |
 | `min_volume_h1_usd` / `min_txns_h1` | `5000` / `50` | Last-hour activity |
+| `min_liquidity_to_fdv` | `0.05` | Liquidity as a share of fully diluted value |
+| `max_volume_to_liquidity_h1` | `20` | 1h volume divided by liquidity; far above the pool size is usually wash trading |
+| `rugcheck.max_risk_score` | `40` | [RugCheck](https://rugcheck.xyz) score, 0 to 100, lower is safer |
+| `rugcheck.min_lp_locked_pct` | `95` | LP burned or locked in the deepest market |
+| `rugcheck.max_creator_pct` | `3` | Supply the deployer still holds |
+| `rugcheck.max_insider_pct` | `10` | Supply held by linked (bundled) wallet networks |
+| `rugcheck.reject_danger_flags` | `true` | Reject on any RugCheck "danger" risk |
 | `recheck_interval_sec` / `max_rechecks` | `120` / `10` | Re-check schedule for deferred tokens |
 
-Tokens that fail liquidity, age or volume are **deferred** and re-checked, since new tokens often pass a few minutes later. Authority and holder failures are rejected at once. Market checks use free DexScreener data and run first; RPC calls are only made for tokens that pass them.
+Tokens that fail liquidity, age or volume are **deferred** and re-checked, since new tokens often pass a few minutes later. Authority and holder failures are rejected at once. Market checks use free DexScreener data and run first; RugCheck and RPC calls are only made for tokens that pass them. A token with no RugCheck report, or an unknown LP lock or dev balance, is deferred and never passed. For smart-wallet buys and contract addresses in posts the rug checks always run, and the alert carries a one-line verdict with the most serious reason.
+
+These checks remove the common rug patterns. They cannot prove a token is safe.
 
 ### Discovery
 

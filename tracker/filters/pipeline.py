@@ -8,6 +8,7 @@ from ..models import Candidate, Evaluation, PairInfo
 from ..rpc import RpcError, SolanaRpc
 from . import checks
 from .onchain import fetch_holders, fetch_mint
+from .rugcheck import fetch_report
 
 log = logging.getLogger("filters")
 
@@ -20,7 +21,10 @@ class TokenEvaluator:
         self.dex = dex
         self.rpc = rpc
 
-    async def evaluate(self, cand: Candidate, pairs: list[PairInfo] | None = None) -> Evaluation:
+    async def evaluate(self, cand: Candidate, pairs: list[PairInfo] | None = None, *,
+                       always_check_safety: bool = False) -> Evaluation:
+        """always_check_safety runs the rug checks even when the market checks fail, so an alert about a
+        token someone already bought can still say whether it is safe."""
         if pairs is None:
             pairs = (await self.dex.pairs_for([cand.mint])).get(cand.mint, [])
         pair = pairs[0] if pairs else None
@@ -33,15 +37,24 @@ class TokenEvaluator:
             checks.check_liquidity(pair, self.cfg),
             checks.check_age(pair, self.cfg),
             checks.check_activity(pair, self.cfg),
+            *checks.check_market_structure(pair, self.cfg),
         ]
-        # Only spend RPC calls on tokens that already pass the free market checks
-        if any(not c.passed for c in ev.checks):
+        # Only spend RugCheck and RPC calls on tokens that already pass the free market checks
+        if any(not c.passed for c in ev.checks) and not always_check_safety:
             return ev
+
+        if self.cfg.rugcheck.enabled:
+            ev.rug = await fetch_report(self.dex.client, cand.mint)
+            rug_checks = checks.check_rugcheck(ev.rug, self.cfg)
+            ev.checks += rug_checks
+            if any(not c.passed and not c.retryable for c in rug_checks):
+                return ev
 
         try:
             info = await fetch_mint(self.rpc, cand.mint)
-            ev.checks += checks.check_authorities(info, self.cfg)
-            if any(not c.passed for c in ev.checks):
+            auth = checks.check_authorities(info, self.cfg)
+            ev.checks += auth
+            if any(not c.passed for c in auth):
                 return ev
             holders = await fetch_holders(self.rpc, cand.mint)
             pct = checks.top10_pct(
