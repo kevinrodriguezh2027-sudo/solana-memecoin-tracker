@@ -85,6 +85,7 @@ class Evaluation:
     all_pairs: list[PairInfo]
     checks: list[CheckResult]
     top10_pct: float | None = None
+    rug: Any = None  # filters.rugcheck.RugReport when the RugCheck lookup ran
 
     @property
     def passed(self) -> bool:

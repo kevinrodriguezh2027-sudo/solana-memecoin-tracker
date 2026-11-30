@@ -113,7 +113,8 @@ class Tracker:
         ev = None
         if self.cfg.wallets.evaluate_bought_tokens:
             try:
-                ev = await self.evaluator.evaluate(Candidate(buy.mint, "wallet", buy.label or buy.wallet))
+                ev = await self.evaluator.evaluate(Candidate(buy.mint, "wallet", buy.label or buy.wallet),
+                                                  always_check_safety=True)
                 log_evaluation(ev)
             except Exception:
                 log.exception("evaluating bought token %s failed", buy.mint)
@@ -136,7 +137,7 @@ class Tracker:
         if self.cfg.social.filters.evaluate_contract_addresses:
             for ca in cas[:3]:
                 try:
-                    ev = await self.evaluator.evaluate(Candidate(ca, "social", who))
+                    ev = await self.evaluator.evaluate(Candidate(ca, "social", who), always_check_safety=True)
                     log_evaluation(ev)
                     evals[ca] = ev
                 except Exception:

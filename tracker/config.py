@@ -43,6 +43,16 @@ class DiscoveryConfig:
 
 
 @dataclass
+class RugcheckConfig:
+    enabled: bool = True
+    max_risk_score: float = 40
+    min_lp_locked_pct: float = 95
+    max_creator_pct: float = 3
+    max_insider_pct: float = 10
+    reject_danger_flags: bool = True
+
+
+@dataclass
 class FilterConfig:
     require_mint_authority_revoked: bool = True
     require_freeze_authority_revoked: bool = True
@@ -53,6 +63,11 @@ class FilterConfig:
     max_age_minutes: float | None = 1440
     min_volume_h1_usd: float = 5000
     min_txns_h1: int = 50
+    # Thin liquidity against the valuation means a small sell moves the price a lot
+    min_liquidity_to_fdv: float | None = 0.05
+    # 1h volume many times the pool size is usually bots trading with themselves
+    max_volume_to_liquidity_h1: float | None = 20
+    rugcheck: RugcheckConfig = field(default_factory=lambda: RugcheckConfig())
     reject_token2022_extensions: list[str] = field(default_factory=list)
     exclude_holder_owners: list[str] = field(default_factory=list)
     recheck_interval_sec: int = 120

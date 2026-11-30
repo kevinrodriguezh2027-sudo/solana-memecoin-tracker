@@ -20,6 +20,10 @@ class DexScreener:
     def __init__(self, client: httpx.AsyncClient):
         self._client = client
 
+    @property
+    def client(self) -> httpx.AsyncClient:
+        return self._client
+
     async def latest_solana_mints(self, feeds: list[str]) -> list[tuple[str, str]]:
         """Return (mint, feed name) for Solana tokens in DexScreener's latest feeds."""
         out: list[tuple[str, str]] = []

@@ -4,7 +4,7 @@ import html
 import time
 from datetime import datetime, timezone
 
-from ..models import Evaluation, SocialPost, WalletBuy
+from ..models import CheckResult, Evaluation, SocialPost, WalletBuy
 
 SOLSCAN_TX = "https://solscan.io/tx/{}"
 SOLSCAN_ACCOUNT = "https://solscan.io/account/{}"
@@ -31,6 +31,55 @@ def _links(mint: str) -> str:
             f'<a href="{SOLSCAN_ACCOUNT.format(mint)}">Solscan</a>')
 
 
+# One short phrase per check; {v} is the measured value
+_PLAIN = {
+    "pair": "not trading on a DEX yet",
+    "liquidity": "liquidity is {v}",
+    "age": "pair is {v} old",
+    "volume": "{v}",
+    "liquidity_to_fdv": "liquidity is only {v} of the valuation",
+    "volume_to_liquidity": "1h volume is {v} the pool size (looks botted)",
+    "rugcheck": "{v}",
+    "danger_flags": "{v}",
+    "risk_score": "RugCheck risk score is {v}",
+    "lp_locked": "only {v} of liquidity is locked, dev can pull it",
+    "dev_holdings": "dev still holds {v}",
+    "insiders": "{v}",
+    "mint_authority": "dev can still mint more supply",
+    "freeze_authority": "dev can freeze your tokens",
+    "token2022": "{v}",
+    "top10_holders": "top 10 wallets hold {v}",
+    "rpc": "could not read on-chain data",
+}
+
+
+def _plain(c: CheckResult) -> str:
+    value = c.detail.split(" > max ")[0].split(" < min ")[0]
+    if value == "unknown":
+        return f"{c.name.replace('_', ' ')} unknown"
+    return _PLAIN.get(c.name, f"{c.name}: {{v}}").format(v=value)
+
+
+def verdict(ev: Evaluation) -> str:
+    """One line: safe or not, with the single most serious reason."""
+    if ev.passed:
+        return "✅ Passed rug checks"
+    fails = ev.failures
+    hard = [c for c in fails if not c.retryable]
+    main = (hard or fails)[0]
+    more = f" (+{len(fails) - 1} more)" if len(fails) > 1 else ""
+    return f"{'🚫 Rug risk' if hard else '⚠️ Not cleared yet'}: {_e(_plain(main))}{more}"
+
+
+def _safety(ev: Evaluation) -> str:
+    top10 = f"{ev.top10_pct:.1f}%" if ev.top10_pct is not None else "?"
+    parts = [f"Top 10 hold {top10}", "mint + freeze revoked"]
+    r = ev.rug
+    if r is not None and r.lp_locked_pct is not None and r.creator_pct is not None:
+        parts = [f"LP {r.lp_locked_pct:.0f}% locked", f"dev holds {r.creator_pct:.1f}%", f"top 10 hold {top10}"]
+    return "✅ " + " · ".join(parts)
+
+
 def token_alert(ev: Evaluation, now: float | None = None) -> str:
     p = ev.pair
     assert p is not None
@@ -38,14 +87,13 @@ def token_alert(ev: Evaluation, now: float | None = None) -> str:
     if p.created_at_ms:
         age_min = ((now or time.time()) * 1000 - p.created_at_ms) / 60_000
         age = f"{age_min / 60:.1f}h" if age_min >= 90 else f"{age_min:.0f}m"
-    top10 = f"{ev.top10_pct:.1f}%" if ev.top10_pct is not None else "?"
     return "\n".join([
         f"🆕 <b>{_e(p.symbol)}</b> · {_e(p.name)}",
         f"<code>{ev.mint}</code>",
         "",
         f"Liquidity {_usd(p.liquidity_usd)} · MC {_usd(p.market_cap_usd or p.fdv_usd)} · Age {age or '?'}",
         f"1h vol {_usd(p.volume_h1)} · {p.buys_h1} buys / {p.sells_h1} sells",
-        f"Top 10 holders {top10} · mint + freeze revoked",
+        _safety(ev),
         f"Found via {_e(ev.candidate.source)} ({_e(ev.candidate.detail)}) on {_e(p.dex_id)}",
         "",
         _links(ev.mint),
@@ -70,7 +118,7 @@ def wallet_buy_alert(buy: WalletBuy, ev: Evaluation | None, sol_usd: float | Non
         p = ev.pair
         lines.append(f"Liquidity {_usd(p.liquidity_usd)} · MC {_usd(p.market_cap_usd or p.fdv_usd)} · 1h vol {_usd(p.volume_h1)}")
     if ev:
-        lines.append("✅ Passes filters" if ev.passed else f"⚠️ Fails filters: {_e(ev.summary())}")
+        lines.append(verdict(ev))
     lines += ["", f'<a href="{SOLSCAN_TX.format(buy.signature)}">Tx</a> · '
               f'<a href="{SOLSCAN_ACCOUNT.format(buy.wallet)}">Wallet</a> · ' + _links(buy.mint)]
     return "\n".join(lines)
@@ -98,7 +146,7 @@ def social_alert(post: SocialPost, reasons: list[str], cas: list[str], evals: di
         ev = evals.get(ca)
         if ev and ev.pair:
             lines.append(f"  {_e(ev.pair.symbol)} · liq {_usd(ev.pair.liquidity_usd)} · "
-                         + ("passes filters" if ev.passed else f"fails: {_e(ev.summary())}"))
+                         + verdict(ev))
         lines.append("  " + _links(ca))
     if post.url:
         lines += ["", f'<a href="{_e(post.url)}">Open post</a>']

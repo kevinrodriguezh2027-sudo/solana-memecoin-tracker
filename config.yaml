@@ -42,6 +42,18 @@ filters:
   max_age_minutes: 1440
   min_volume_h1_usd: 5000
   min_txns_h1: 50
+  # Liquidity as a share of fully diluted value. Below this a small sell moves the price a lot.
+  min_liquidity_to_fdv: 0.05
+  # 1h volume divided by liquidity. Far above the pool size is usually bots trading with themselves.
+  max_volume_to_liquidity_h1: 20
+  # RugCheck report (free, no key). A token with no report is deferred, never passed.
+  rugcheck:
+    enabled: true
+    max_risk_score: 40        # RugCheck's 0-100 score, lower is safer
+    min_lp_locked_pct: 95     # LP must be burned or locked, or the dev can pull the pool
+    max_creator_pct: 3        # supply the deployer still holds
+    max_insider_pct: 10       # supply held by linked (bundled) wallet networks
+    reject_danger_flags: true # any RugCheck "danger" level risk
   # Token-2022 extensions that let the creator take or lock your tokens
   reject_token2022_extensions:
     - permanentDelegate
