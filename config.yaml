@@ -1,0 +1,111 @@
+# Non-secret settings. Secrets live in .env.
+
+discovery:
+  dexscreener:
+    enabled: true
+    poll_interval_sec: 30
+    # DexScreener has no public "new pairs" feed, so these "latest" feeds are polled
+    feeds:
+      - https://api.dexscreener.com/token-profiles/latest/v1
+      - https://api.dexscreener.com/token-boosts/latest/v1
+      - https://api.dexscreener.com/community-takeovers/latest/v1
+  helius_ws:
+    # Needs HELIUS_API_KEY. Streams program logs and picks up pools the moment they are created.
+    enabled: true
+    max_concurrent_tx_fetches: 3
+    programs:
+      - name: Raydium AMM v4
+        program_id: 675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8
+        log_match: "Program log: initialize2"
+        match: prefix
+      - name: Raydium CPMM
+        program_id: CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C
+        log_match: "Program log: Instruction: Initialize"
+        match: exact
+      - name: PumpSwap
+        program_id: pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA
+        log_match: "Program log: Instruction: CreatePool"
+        match: exact
+      # Every pump.fun launch (thousands per hour). Uncomment to watch bonding-curve launches.
+      # - name: pump.fun create
+      #   program_id: 6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P
+      #   log_match: "Program log: Instruction: Create"
+      #   match: exact
+
+filters:
+  require_mint_authority_revoked: true
+  require_freeze_authority_revoked: true
+  min_liquidity_usd: 7500
+  max_liquidity_usd: null
+  max_top10_holders_pct: 30
+  min_age_minutes: 5
+  max_age_minutes: 1440
+  min_volume_h1_usd: 5000
+  min_txns_h1: 50
+  # Token-2022 extensions that let the creator take or lock your tokens
+  reject_token2022_extensions:
+    - permanentDelegate
+    - transferHook
+    - nonTransferable
+    - transferFeeConfig
+  # Holder accounts owned by these addresses are pools/burns, not holders.
+  # Pair addresses from DexScreener are excluded automatically.
+  exclude_holder_owners:
+    - 5Q544fKrFoe6tsEbD7S8EmxGTJYAKtTVhAW5Q5pge4j1   # Raydium AMM v4 authority
+    - GpMZbSM2GgvTKHJirzeGfMFoaZ8UR2X7F4v8vHTvxFbL   # Raydium CPMM authority
+    - 1nc1nerator11111111111111111111111111111111    # burn address
+  # Young tokens often fail liquidity/volume/age at first. Re-check these instead of dropping them.
+  recheck_interval_sec: 120
+  max_rechecks: 10
+
+wallets:
+  enabled: true
+  # poll: uses RPC (works anywhere). webhook: receive Helius "raw" webhooks (needs a public URL).
+  mode: poll
+  poll_interval_sec: 30
+  min_buy_sol: 0.5
+  # Run the token filters on whale buys and show the result in the alert
+  evaluate_bought_tokens: true
+  webhook:
+    host: 0.0.0.0
+    port: 8080
+    path: /helius
+  tracked:
+    # - address: <wallet address>
+    #   label: whale-1
+
+social:
+  j7:
+    # Needs J7_JWT in .env
+    enabled: true
+    hosts:
+      - https://nyc.j7tracker.io
+      - https://dfw.j7tracker.io
+    events: [tweet, tweet_update, external_message]
+    refresh_before_expiry_min: 60
+  filters:
+    # X handles to always alert on (without @)
+    handles:
+      # - pumpdotfun
+      # - aeyakovenko
+    keywords: [deploy, deployed, deploying, ca, launch, launching, live, stealth, ticker, pump.fun]
+    # any: watched handle OR keyword. all: watched handle AND keyword
+    mode: any
+    # Also alert on any post with a Solana contract address in it
+    alert_on_contract_address: false
+    ignore_types: [RETWEET]
+    # Run the token filters on contract addresses found in posts and show the result
+    evaluate_contract_addresses: true
+
+alerts:
+  telegram:
+    enabled: true
+    min_seconds_between_messages: 1.0
+  startup_message: true
+
+state:
+  db_path: data/state.db
+
+logging:
+  level: INFO
+  file: logs/tracker.log
