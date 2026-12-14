@@ -19,8 +19,9 @@ import { WhaleActivity } from "./whale-activity";
 const VIEWS = [
   { id: "terminal", label: "Terminal" },
   { id: "scanner", label: "Scanner" },
-  { id: "social", label: "Social" },
+  { id: "social", label: "KOLs" },
   { id: "whales", label: "Whales" },
+  { id: "alerts", label: "Alerts" },
 ] as const;
 type View = (typeof VIEWS)[number]["id"];
 type Side = "social" | "whales" | "alerts";
@@ -40,7 +41,7 @@ export function Dashboard() {
 
   const pick = (v: View) => {
     setView(v);
-    if (v === "social" || v === "whales") setSide(v);
+    if (v === "social" || v === "whales" || v === "alerts") setSide(v);
   };
 
   const sideHeading = (title: string) => (
@@ -73,50 +74,48 @@ export function Dashboard() {
         onOpenSettings={() => setSettingsOpen(true)}
       />
 
-      {tracker.phase === "error" ? (
-        <main className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
-          <h2 className="text-sm font-semibold">Can’t reach the tracker</h2>
-          <p className="max-w-[46ch] text-pretty text-muted-foreground">
-            {tracker.error}. Check that the bot is running and that NEXT_PUBLIC_TRACKER_API points at it.
-          </p>
-          <Button onClick={tracker.retry} size="sm">
-            Try again
-          </Button>
-        </main>
-      ) : (
-        <main className="flex min-h-0 flex-1 flex-col gap-2.5 p-2.5 pl-[max(0.625rem,env(safe-area-inset-left))] pr-[max(0.625rem,env(safe-area-inset-right))] xl:grid xl:grid-cols-[minmax(0,1fr)_22.5rem] xl:gap-3 xl:p-3">
-          {/* Left main terminal workspace */}
+      <main className="flex min-h-0 flex-1 flex-col gap-2.5 p-2.5 pl-[max(0.625rem,env(safe-area-inset-left))] pr-[max(0.625rem,env(safe-area-inset-right))] xl:grid xl:grid-cols-[minmax(0,1fr)_22.5rem] xl:gap-3 xl:p-3">
+        {/* Left main terminal workspace */}
+        <div
+          className={cn(
+            "min-h-0 min-w-0 flex-col gap-2.5 max-xl:flex-1 xl:flex xl:gap-3",
+            view === "terminal" || view === "scanner" ? "flex" : "hidden",
+          )}
+        >
+          {/* Top row: Account Balance Line Graph + Live Book (Positions / Fills / KOL Watchdog) */}
           <div
             className={cn(
-              "min-h-0 min-w-0 flex-col gap-2.5 max-xl:flex-1 xl:flex xl:gap-3",
-              view === "terminal" || view === "scanner" ? "flex" : "hidden",
+              "grid shrink-0 grid-cols-1 gap-2.5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] xl:gap-3",
+              view === "terminal" ? "grid" : "hidden xl:grid",
             )}
           >
-            {/* Top row: Account Balance Line Graph + Live Book (Positions / Fills / KOL Watchdog) */}
-            <div
-              className={cn(
-                "grid shrink-0 grid-cols-1 gap-2.5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] xl:gap-3",
-                view === "terminal" ? "grid" : "hidden xl:grid",
-              )}
-            >
-              <EquityCurvePanel
-                stats={trading.data.stats}
-                curve={trading.data.equity_curve}
-                solUsd={data?.solUsd ?? 200}
-                liveApi={trading.liveApi}
-              />
-              <TradingBook
-                positions={trading.data.positions}
-                trades={trading.data.trades}
-                kolWatches={trading.data.kol_watches}
-                busyMint={trading.busyMint}
-                onLiquidate={trading.liquidate}
-                onSelectMint={setSelected}
-                className="max-h-[270px]"
-              />
-            </div>
+            <EquityCurvePanel
+              stats={trading.data.stats}
+              curve={trading.data.equity_curve}
+              solUsd={data?.solUsd ?? 200}
+              liveApi={trading.liveApi}
+            />
+            <TradingBook
+              positions={trading.data.positions}
+              trades={trading.data.trades}
+              kolWatches={trading.data.kol_watches}
+              busyMint={trading.busyMint}
+              actionError={trading.actionError}
+              onClearError={trading.clearError}
+              onLiquidate={trading.liquidate}
+              onSelectMint={setSelected}
+              className="max-h-[270px]"
+            />
+          </div>
 
-            {/* Bottom row: Anti-Rug Scanner Table (front and center!) */}
+          {/* Bottom row: Anti-Rug Scanner Table (front and center!) */}
+          {tracker.phase === "error" ? (
+            <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 rounded-md border bg-card p-6 text-center">
+              <h2 className="text-xs font-semibold">Scanner feed unavailable</h2>
+              <p className="max-w-[44ch] text-xs text-muted-foreground">{tracker.error}</p>
+              <Button onClick={tracker.retry} size="sm">Retry scanner</Button>
+            </div>
+          ) : (
             <TokenTable
               tokens={data?.tokens ?? null}
               now={now}
@@ -129,40 +128,40 @@ export function Dashboard() {
                 view === "scanner" ? "flex" : "hidden xl:flex",
               )}
             />
-          </div>
+          )}
+        </div>
 
-          {/* Right rail: KOL Social Feed / Whale Buys / System Alerts */}
-          <div className={cn("min-h-0 flex-col max-xl:flex-1", view === "social" || view === "whales" ? "flex" : "hidden xl:flex")}>
-            {side === "social" ? (
-              <SocialFeed
-                posts={data?.posts ?? null}
-                now={now}
-                onSelectMint={setSelected}
-                heading={sideHeading("KOL Social")}
-                className="min-h-0 flex-1"
-              />
-            ) : side === "whales" ? (
-              <WhaleActivity
-                trades={data?.trades ?? null}
-                now={now}
-                onSelectMint={setSelected}
-                heading={sideHeading("Whale trades")}
-                className="min-h-0 flex-1"
-              />
-            ) : (
-              <AlertsFeed
-                alerts={data?.alerts ?? null}
-                onSelectMint={setSelected}
-                heading={sideHeading("Alerts")}
-                className="min-h-0 flex-1"
-              />
-            )}
-          </div>
-        </main>
-      )}
+        {/* Right rail: KOL Social Feed / Whale Buys / System Alerts */}
+        <div className={cn("min-h-0 flex-col max-xl:flex-1", view === "social" || view === "whales" || view === "alerts" ? "flex" : "hidden xl:flex")}>
+          {side === "social" ? (
+            <SocialFeed
+              posts={data?.posts ?? null}
+              now={now}
+              onSelectMint={setSelected}
+              heading={sideHeading("KOL Social")}
+              className="min-h-0 flex-1"
+            />
+          ) : side === "whales" ? (
+            <WhaleActivity
+              trades={data?.trades ?? null}
+              now={now}
+              onSelectMint={setSelected}
+              heading={sideHeading("Whale trades")}
+              className="min-h-0 flex-1"
+            />
+          ) : (
+            <AlertsFeed
+              alerts={data?.alerts ?? null}
+              onSelectMint={setSelected}
+              heading={sideHeading("Alerts")}
+              className="min-h-0 flex-1"
+            />
+          )}
+        </div>
+      </main>
 
       {/* Mobile bottom nav */}
-      <nav aria-label="Sections" className="grid shrink-0 grid-cols-4 border-t bg-card pb-[env(safe-area-inset-bottom)] xl:hidden">
+      <nav aria-label="Sections" className="grid shrink-0 grid-cols-5 border-t bg-card pb-[env(safe-area-inset-bottom)] xl:hidden">
         {VIEWS.map((v) => (
           <button
             key={v.id}

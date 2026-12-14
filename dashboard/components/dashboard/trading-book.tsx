@@ -13,6 +13,8 @@ interface Props {
   trades: TradingFill[];
   kolWatches: KolWatchItem[];
   busyMint: string | null;
+  actionError?: string | null;
+  onClearError?: () => void;
   onLiquidate: (mint: string) => void;
   onSelectMint: (mint: string) => void;
   className?: string;
@@ -23,6 +25,8 @@ export function TradingBook({
   trades,
   kolWatches,
   busyMint,
+  actionError,
+  onClearError,
   onLiquidate,
   onSelectMint,
   className,
@@ -53,6 +57,17 @@ export function TradingBook({
           ]}
         />
       </header>
+
+      {actionError && (
+        <div className="flex items-center justify-between gap-2 border-b border-negative/40 bg-negative-soft px-3 py-1.5 text-[11px] text-negative-text">
+          <span className="truncate">{actionError}</span>
+          {onClearError && (
+            <button type="button" onClick={onClearError} className="shrink-0 font-mono text-[10px] underline">
+              Dismiss
+            </button>
+          )}
+        </div>
+      )}
 
       <div className="scroll-thin min-h-0 flex-1 overflow-y-auto">
         {tab === "positions" && (

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export interface TradingStats {
   enabled: boolean;
@@ -238,19 +238,32 @@ const DEMO_TERMINAL: TerminalPayload = {
 };
 
 function apiBase(): string {
-  return (process.env.NEXT_PUBLIC_TRADING_API || "http://127.0.0.1:8787").replace(/\/+$/, "");
+  const explicit = process.env.NEXT_PUBLIC_TRADING_API?.trim();
+  if (explicit) return explicit.replace(/\/+$/, "");
+  return "/bot-api";
+}
+
+function authHeaders(): HeadersInit {
+  const tok = process.env.NEXT_PUBLIC_TRADING_API_TOKEN?.trim();
+  return tok ? { Authorization: `Bearer ${tok}` } : {};
 }
 
 export function useTrading() {
   const [data, setData] = useState<TerminalPayload>(DEMO_TERMINAL);
   const [liveApi, setLiveApi] = useState(false);
   const [busyMint, setBusyMint] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const everConnected = useRef(false);
 
   const fetchTerminal = useCallback(async () => {
     try {
-      const res = await fetch(`${apiBase()}/api/terminal`, { cache: "no-store" });
+      const res = await fetch(`${apiBase()}/terminal`, {
+        cache: "no-store",
+        headers: authHeaders(),
+      });
       if (!res.ok) throw new Error(`status ${res.status}`);
       const json = (await res.json()) as TerminalPayload;
+      everConnected.current = true;
       setData(json);
       setLiveApi(true);
     } catch {
@@ -267,12 +280,21 @@ export function useTrading() {
   const liquidate = useCallback(
     async (mint: string) => {
       setBusyMint(mint);
+      setActionError(null);
       try {
-        if (liveApi) {
-          await fetch(`${apiBase()}/api/liquidate/${mint}`, { method: "POST" });
+        if (liveApi || everConnected.current) {
+          const res = await fetch(`${apiBase()}/liquidate/${mint}`, {
+            method: "POST",
+            headers: authHeaders(),
+          });
+          const body = await res.json().catch(() => ({}));
+          if (!res.ok || body?.ok === false) {
+            setActionError(body?.error || `Emergency sell rejected (HTTP ${res.status})`);
+            return;
+          }
           await fetchTerminal();
         } else {
-          // Interactive demo mode: close position locally so the button works immediately
+          // Pure demo mode (never connected to a real backend): allow local preview testing
           setData((cur) => {
             const target = cur.positions.find((p) => p.mint === mint);
             if (!target) return cur;
@@ -320,6 +342,8 @@ export function useTrading() {
             };
           });
         }
+      } catch (e) {
+        setActionError(e instanceof Error ? e.message : "Emergency sell request failed");
       } finally {
         setBusyMint(null);
       }
@@ -328,9 +352,22 @@ export function useTrading() {
   );
 
   const toggleKillSwitch = useCallback(async () => {
-    if (liveApi) {
-      await fetch(`${apiBase()}/api/kill-switch`, { method: "POST" });
-      await fetchTerminal();
+    setActionError(null);
+    if (liveApi || everConnected.current) {
+      try {
+        const res = await fetch(`${apiBase()}/kill-switch`, {
+          method: "POST",
+          headers: authHeaders(),
+        });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok || body?.ok === false) {
+          setActionError(body?.error || `Bot toggle failed (HTTP ${res.status})`);
+          return;
+        }
+        await fetchTerminal();
+      } catch (e) {
+        setActionError(e instanceof Error ? e.message : "Bot toggle request failed");
+      }
     } else {
       setData((cur) => ({
         ...cur,
@@ -339,5 +376,5 @@ export function useTrading() {
     }
   }, [liveApi, fetchTerminal]);
 
-  return { data, liveApi, busyMint, liquidate, toggleKillSwitch };
+  return { data, liveApi, busyMint, actionError, clearError: () => setActionError(null), liquidate, toggleKillSwitch };
 }

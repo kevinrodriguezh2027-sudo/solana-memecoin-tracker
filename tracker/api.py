@@ -24,12 +24,12 @@ def _make_auth_middleware(auth_token: str, host: str):
     async def _auth_middleware(request: web.Request, handler):
         if request.method == "OPTIONS":
             return await handler(request)
-        require_auth = bool(auth_token) and (request.method != "GET" or not is_loopback)
-        if not is_loopback and not auth_token and request.method != "GET":
+        if not is_loopback and not auth_token:
             return web.json_response(
-                {"ok": False, "error": "API_AUTH_TOKEN is required for non-loopback mutating calls"},
+                {"ok": False, "error": "API_AUTH_TOKEN is required when binding to a non-loopback host"},
                 status=403,
             )
+        require_auth = bool(auth_token) and (request.method != "GET" or not is_loopback)
         if require_auth:
             header = request.headers.get("Authorization", "")
             expected = f"Bearer {auth_token}"

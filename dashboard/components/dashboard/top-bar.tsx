@@ -90,22 +90,23 @@ export function TopBar({
         <button
           type="button"
           onClick={onToggleKillSwitch}
+          aria-pressed={!stats.kill_switch}
           className={cn(
-            "inline-flex h-7 items-center gap-1.5 rounded-sm border px-2.5 font-mono text-[10.5px] font-medium transition-colors",
+            "inline-flex h-7 items-center gap-1.5 rounded-sm border px-2.5 font-mono text-[10.5px] font-semibold transition-colors",
             stats.kill_switch
-              ? "border-negative bg-negative text-background"
-              : "border-border-strong bg-surface-raised text-muted-foreground hover:border-negative/50 hover:text-negative-text",
+              ? "border-negative/60 bg-negative-soft text-negative-text hover:bg-negative hover:text-background"
+              : "border-positive/50 bg-positive-soft text-positive hover:bg-positive hover:text-background",
           )}
         >
           {stats.kill_switch ? (
             <>
               <OctagonAlert className="size-3" strokeWidth={2} />
-              PAUSED
+              BOT OFF
             </>
           ) : (
             <>
               <Power className="size-3" strokeWidth={2} />
-              KILL SWITCH
+              BOT ON
             </>
           )}
         </button>
