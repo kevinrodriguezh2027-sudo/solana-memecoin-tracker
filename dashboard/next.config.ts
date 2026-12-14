@@ -1,11 +1,12 @@
 import type { NextConfig } from "next";
 
-const isStaticExport = process.env.NEXT_STATIC_EXPORT === "1";
+const isDev = process.env.NODE_ENV === "development";
 
 const nextConfig: NextConfig = {
-  ...(isStaticExport ? { output: "export" } : {}),
+  // Production builds use static export (`out/`) for Vercel; dev mode proxies `/bot-api/*` to the local Python engine.
+  ...(isDev ? {} : { output: "export" }),
   images: { unoptimized: true },
-  ...(!isStaticExport
+  ...(isDev
     ? {
         async rewrites() {
           const target = (process.env.TRADING_API_INTERNAL || "http://127.0.0.1:8787").replace(/\/+$/, "");
