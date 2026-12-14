@@ -78,6 +78,8 @@ class LiveFeedStore:
         self._push_event({"type": "token", "payload": token})
 
     def record_wallet_buy(self, buy: WalletBuy, symbol: str = "") -> None:
+        sol_usd_val = (buy.sol_spent * self.sol_usd) if self.sol_usd else 0.0
+        total_usd = round(sol_usd_val + buy.stable_spent, 2) if (self.sol_usd or buy.stable_spent > 0) else None
         item = {
             "id": buy.signature,
             "wallet": buy.wallet,
@@ -87,7 +89,7 @@ class LiveFeedStore:
             "symbol": symbol or buy.mint[:6],
             "tokenAmount": buy.token_amount,
             "sol": buy.sol_spent,
-            "usd": round(buy.sol_spent * self.sol_usd, 2) if self.sol_usd else None,
+            "usd": total_usd,
             "ts": int((buy.block_time or time.time()) * 1000),
             "signature": buy.signature,
         }

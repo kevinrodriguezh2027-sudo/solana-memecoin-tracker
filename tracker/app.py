@@ -174,7 +174,13 @@ class Tracker:
         await self.alerter.send(wallet_buy_alert(buy, ev, await self.sol_usd()))
         sym = ev.pair.symbol if (ev and ev.pair) else buy.mint[:6]
         self.feed.record_wallet_buy(buy, symbol=sym)
-        self.feed.record_alert("whale", f"{buy.label or buy.wallet[:6]} bought {sym}", f"{buy.sol_spent:.2f} SOL", mint=buy.mint)
+        spend_parts = []
+        if buy.sol_spent > 0:
+            spend_parts.append(f"{buy.sol_spent:.2f} SOL")
+        if buy.stable_spent > 0:
+            spend_parts.append(f"${buy.stable_spent:,.2f} stables")
+        spend_str = " + ".join(spend_parts) or "0 SOL"
+        self.feed.record_alert("whale", f"{buy.label or buy.wallet[:6]} bought {sym}", spend_str, mint=buy.mint)
         if ev is not None and ev.passed:
             await self.trading.consider_entry(ev, wallet_buy=buy)
 
