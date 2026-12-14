@@ -49,6 +49,12 @@ _PLAIN = {
     "freeze_authority": "dev can freeze your tokens",
     "token2022": "{v}",
     "top10_holders": "top 10 wallets hold {v}",
+    "single_holder": "{v}",
+    "market_cap": "market cap is {v}",
+    "dev_dump": "{v}",
+    "bundlers": "{v}",
+    "wash_trading": "{v}",
+    "honeypot": "failed honeypot test ({v})",
     "rpc": "could not read on-chain data",
 }
 

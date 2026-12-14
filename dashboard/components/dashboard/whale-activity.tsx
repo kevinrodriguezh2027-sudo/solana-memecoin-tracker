@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { amount, duration, links, shortAddr, usd } from "@/lib/format";
 import type { WhaleTrade } from "@/lib/types";
@@ -10,8 +10,8 @@ type Side = "all" | "buy" | "sell";
 const TH = "label sticky top-0 z-10 bg-card px-2 py-2 text-left font-medium whitespace-nowrap first:pl-3 last:pr-3";
 const TD = "px-2 py-1.5 align-middle first:pl-3 last:pr-3";
 
-export function WhaleActivity({ trades, now, onSelectMint, className }: {
-  trades: WhaleTrade[] | null; now: number; onSelectMint: (mint: string) => void; className?: string;
+export function WhaleActivity({ trades, now, onSelectMint, heading, className }: {
+  trades: WhaleTrade[] | null; now: number; onSelectMint: (mint: string) => void; heading?: ReactNode; className?: string;
 }) {
   const [side, setSide] = useState<Side>("all");
   const shown = (trades ?? []).filter((t) => side === "all" || t.side === side);
@@ -19,6 +19,7 @@ export function WhaleActivity({ trades, now, onSelectMint, className }: {
   return (
     <Panel
       title="Whale trades"
+      heading={heading}
       count={trades ? shown.length : undefined}
       className={className}
       actions={<Segmented label="Trade side" value={side} onChange={setSide} options={[{ value: "all", label: "All" }, { value: "buy", label: "Buys" }, { value: "sell", label: "Sells" }]} />}

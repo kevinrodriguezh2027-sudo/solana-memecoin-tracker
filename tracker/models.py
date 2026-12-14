@@ -31,11 +31,19 @@ class PairInfo:
     buys_h1: int
     sells_h1: int
     created_at_ms: int | None
+    buys_m5: int = 0
+    sells_m5: int = 0
+    price_change_m5: float | None = None
+    price_change_h1: float | None = None
+    boosts_active: int = 0
 
     @classmethod
     def from_dexscreener(cls, p: dict[str, Any]) -> "PairInfo":
         vol = p.get("volume") or {}
-        h1 = (p.get("txns") or {}).get("h1") or {}
+        txns = p.get("txns") or {}
+        h1 = txns.get("h1") or {}
+        m5 = txns.get("m5") or {}
+        chg = p.get("priceChange") or {}
         base = p.get("baseToken") or {}
         quote = p.get("quoteToken") or {}
         return cls(
@@ -55,6 +63,11 @@ class PairInfo:
             buys_h1=int(h1.get("buys") or 0),
             sells_h1=int(h1.get("sells") or 0),
             created_at_ms=p.get("pairCreatedAt"),
+            buys_m5=int(m5.get("buys") or 0),
+            sells_m5=int(m5.get("sells") or 0),
+            price_change_m5=_float(chg.get("m5")),
+            price_change_h1=_float(chg.get("h1")),
+            boosts_active=int((p.get("boosts") or {}).get("active") or 0),
         )
 
 
@@ -85,7 +98,12 @@ class Evaluation:
     all_pairs: list[PairInfo]
     checks: list[CheckResult]
     top10_pct: float | None = None
+    max_holder_pct: float | None = None
+    wash_trading_pct: float | None = None
     rug: Any = None  # filters.rugcheck.RugReport when the RugCheck lookup ran
+    gmgn: Any = None  # filters.gmgn.GmgnReport when GMGN lookup ran
+    honeypot: Any = None  # filters.honeypot.HoneypotResult when honeypot simulation ran
+    alpha: Any = None  # trading.scoring.AlphaSignal when scored
 
     @property
     def passed(self) -> bool:

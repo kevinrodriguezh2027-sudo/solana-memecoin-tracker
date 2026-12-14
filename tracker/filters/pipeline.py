@@ -7,6 +7,8 @@ from ..discovery.dexscreener import DexScreener
 from ..models import Candidate, Evaluation, PairInfo
 from ..rpc import RpcError, SolanaRpc
 from . import checks
+from .gmgn import fetch_gmgn_report
+from .honeypot import simulate_honeypot
 from .onchain import fetch_holders, fetch_mint
 from .rugcheck import fetch_report
 
@@ -14,7 +16,7 @@ log = logging.getLogger("filters")
 
 
 class TokenEvaluator:
-    """Runs the filter chain for one mint. Cheap market checks first, then on-chain RPC checks."""
+    """Runs the filter chain for one mint. Cheap market checks first, then RugCheck/GMGN/honeypot/RPC."""
 
     def __init__(self, cfg: FilterConfig, dex: DexScreener, rpc: SolanaRpc):
         self.cfg = cfg
@@ -39,7 +41,11 @@ class TokenEvaluator:
             checks.check_activity(pair, self.cfg),
             *checks.check_market_structure(pair, self.cfg),
         ]
-        # Only spend RugCheck and RPC calls on tokens that already pass the free market checks
+        mc_check = checks.check_market_cap(pair, self.cfg)
+        if mc_check is not None:
+            ev.checks.append(mc_check)
+
+        # Only spend RugCheck, GMGN, Jupiter honeypot, and RPC calls on tokens that pass free market checks
         if any(not c.passed for c in ev.checks) and not always_check_safety:
             return ev
 
@@ -47,8 +53,39 @@ class TokenEvaluator:
             ev.rug = await fetch_report(self.dex.client, cand.mint)
             rug_checks = checks.check_rugcheck(ev.rug, self.cfg)
             ev.checks += rug_checks
-            if any(not c.passed and not c.retryable for c in rug_checks):
+            if any(not c.passed and not c.retryable for c in rug_checks) and not always_check_safety:
                 return ev
+
+        if self.cfg.gmgn.enabled:
+            ev.gmgn = await fetch_gmgn_report(self.dex.client, cand.mint)
+            for c in (
+                checks.check_dev_dump(ev.gmgn, self.cfg),
+                checks.check_bundlers(ev.gmgn, self.cfg),
+            ):
+                if c is not None:
+                    ev.checks.append(c)
+            if any(not c.passed and not c.retryable for c in ev.checks) and not always_check_safety:
+                return ev
+
+        ev.wash_trading_pct = checks.estimate_wash_trading_pct(pair, ev.gmgn)
+        wash_check = checks.check_wash_trading(ev.wash_trading_pct, self.cfg)
+        if wash_check is not None:
+            ev.checks.append(wash_check)
+            if not wash_check.passed and not always_check_safety:
+                return ev
+
+        if self.cfg.honeypot.enabled:
+            ev.honeypot = await simulate_honeypot(
+                self.dex.client,
+                cand.mint,
+                probe_sol=self.cfg.honeypot.probe_sol,
+                slippage_bps=self.cfg.honeypot.slippage_bps,
+            )
+            hp_check = checks.check_honeypot(ev.honeypot, ev.gmgn, self.cfg)
+            if hp_check is not None:
+                ev.checks.append(hp_check)
+                if not hp_check.passed and not always_check_safety:
+                    return ev
 
         try:
             info = await fetch_mint(self.rpc, cand.mint)
@@ -57,14 +94,18 @@ class TokenEvaluator:
             if any(not c.passed for c in auth):
                 return ev
             holders = await fetch_holders(self.rpc, cand.mint)
-            pct = checks.top10_pct(
-                holders,
-                info.supply,
-                exclude_owners=set(self.cfg.exclude_holder_owners),
-                exclude_accounts={p.pair_address for p in pairs},
-            )
+            excl_owners = set(self.cfg.exclude_holder_owners)
+            excl_accts = {p.pair_address for p in pairs}
+            pct = checks.top10_pct(holders, info.supply, exclude_owners=excl_owners, exclude_accounts=excl_accts)
             ev.top10_pct = pct
             ev.checks.append(checks.check_top10(pct, self.cfg))
+            max_single = checks.max_single_holder_pct(
+                holders, info.supply, exclude_owners=excl_owners, exclude_accounts=excl_accts,
+            )
+            if ev.gmgn is not None and ev.gmgn.top_holder_pct is not None:
+                max_single = max(max_single, ev.gmgn.top_holder_pct)
+            ev.max_holder_pct = max_single
+            ev.checks.append(checks.check_single_holder(max_single, self.cfg))
         except RpcError as e:
             ev.checks.append(checks.CheckResult("rpc", False, str(e), retryable=True))
         return ev

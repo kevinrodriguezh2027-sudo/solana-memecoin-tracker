@@ -42,10 +42,15 @@ function reducer(state: State, action: Action): State {
 }
 
 function createSource(): TrackerSource {
-  const api = process.env.NEXT_PUBLIC_TRACKER_API;
-  if (api) return new BotSource(api);
   const mode = new URLSearchParams(window.location.search).get("data");
-  return new PlaceholderSource(mode === "worst" || mode === "empty" ? (mode as PlaceholderMode) : "demo");
+  if (mode === "worst" || mode === "empty" || mode === "demo") {
+    return new PlaceholderSource(mode as PlaceholderMode);
+  }
+  const api = process.env.NEXT_PUBLIC_TRACKER_API?.trim();
+  if (api) return new BotSource(api);
+  // In local dev, Next.js proxies `/api/snapshot` and `/api/events` directly to the live Python bot on :8787.
+  if (process.env.NODE_ENV === "development") return new BotSource("");
+  return new PlaceholderSource("demo");
 }
 
 export function useTracker() {

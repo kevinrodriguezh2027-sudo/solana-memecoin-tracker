@@ -18,7 +18,12 @@ export class BotSource implements TrackerSource {
   }
 
   private async get<T>(path: string): Promise<T> {
-    const res = await fetch(`${this.base}${path}`, { cache: "no-store" });
+    const tok =
+      typeof window !== "undefined"
+        ? window.sessionStorage.getItem("trading_api_token")?.trim()
+        : undefined;
+    const headers: Record<string, string> = tok ? { Authorization: `Bearer ${tok}` } : {};
+    const res = await fetch(`${this.base}${path}`, { cache: "no-store", headers });
     if (!res.ok) throw new Error(`Tracker API returned ${res.status}`);
     return (await res.json()) as T;
   }
