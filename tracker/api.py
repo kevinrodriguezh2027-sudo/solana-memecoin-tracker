@@ -1,7 +1,8 @@
-"""Lightweight HTTP JSON API for live trading telemetry, positions, KOL watches, and panic liquidation."""
+"""Lightweight HTTP JSON API for live trading telemetry, equity curve, positions, KOL watches, and panic liquidation."""
 from __future__ import annotations
 
 import asyncio
+import hmac
 import logging
 from dataclasses import asdict
 
@@ -15,11 +16,83 @@ from .trading.engine import TradingEngine
 log = logging.getLogger("api")
 
 
-def build_api_app(engine: TradingEngine, watchdog: KolWatchdog, state: State) -> web.Application:
-    app = web.Application()
+def _make_auth_middleware(auth_token: str, host: str):
+    is_loopback = host in ("127.0.0.1", "localhost", "::1")
+
+    @web.middleware
+    async def _auth_middleware(request: web.Request, handler):
+        if request.method == "OPTIONS":
+            return await handler(request)
+        require_auth = bool(auth_token) and (request.method != "GET" or not is_loopback)
+        if not is_loopback and not auth_token and request.method != "GET":
+            return web.json_response(
+                {"ok": False, "error": "API_AUTH_TOKEN is required for non-loopback mutating calls"},
+                status=403,
+            )
+        if require_auth:
+            header = request.headers.get("Authorization", "")
+            expected = f"Bearer {auth_token}"
+            if not hmac.compare_digest(header, expected):
+                return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
+        return await handler(request)
+
+    return _auth_middleware
+
+
+@web.middleware
+async def _cors_middleware(request: web.Request, handler):
+    if request.method == "OPTIONS":
+        resp = web.Response(status=204)
+    else:
+        resp = await handler(request)
+    resp.headers["Access-Control-Allow-Origin"] = "*"
+    resp.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+    resp.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization"
+    return resp
+
+
+def _equity_curve(engine: TradingEngine, state: State) -> list[dict]:
+    """Build chronological account-balance curve (in SOL) from starting bankroll + realized fills + live mark."""
+    start = engine.cfg.starting_bankroll_sol
+    trades = list(reversed(state.list_trades(limit=500)))
+    points: list[dict] = [{"ts": 0, "balance_sol": round(start, 4), "label": "Start"}]
+    bal = start
+    for t in trades:
+        if t.get("side") == "SELL" and t.get("pnl_sol") is not None:
+            bal += float(t["pnl_sol"])
+            points.append({
+                "ts": int(float(t["ts"]) * 1000),
+                "balance_sol": round(bal, 4),
+                "label": f"{t['symbol']} ({float(t['pnl_sol']):+.3f})",
+            })
+    stats = engine.stats()
+    live_bal = round(start + float(stats["total_pnl_sol"]), 4)
+    if len(points) == 1 or abs(points[-1]["balance_sol"] - live_bal) > 1e-4:
+        points.append({"ts": int(asyncio.get_event_loop().time() * 1000), "balance_sol": live_bal, "label": "Now"})
+    return points
+
+
+def build_api_app(
+    engine: TradingEngine,
+    watchdog: KolWatchdog,
+    state: State,
+    *,
+    auth_token: str = "",
+    host: str = "127.0.0.1",
+) -> web.Application:
+    app = web.Application(middlewares=[_cors_middleware, _make_auth_middleware(auth_token, host)])
 
     async def status(_req: web.Request) -> web.Response:
         return web.json_response(engine.stats())
+
+    async def terminal(_req: web.Request) -> web.Response:
+        return web.json_response({
+            "stats": engine.stats(),
+            "equity_curve": _equity_curve(engine, state),
+            "positions": state.load_positions(),
+            "trades": state.list_trades(limit=100),
+            "kol_watches": [asdict(w) for w in watchdog.active_watches()],
+        })
 
     async def positions(req: web.Request) -> web.Response:
         st = req.query.get("status")
@@ -52,6 +125,7 @@ def build_api_app(engine: TradingEngine, watchdog: KolWatchdog, state: State) ->
         return web.json_response({"kill_switch": engine.kill_switch})
 
     app.router.add_get("/api/status", status)
+    app.router.add_get("/api/terminal", terminal)
     app.router.add_get("/api/positions", positions)
     app.router.add_get("/api/trades", trades)
     app.router.add_get("/api/kol-watches", kol_watches)
@@ -66,13 +140,15 @@ async def serve_api(
     watchdog: KolWatchdog,
     state: State,
     stop: asyncio.Event,
+    *,
+    auth_token: str = "",
 ) -> None:
-    app = build_api_app(engine, watchdog, state)
+    app = build_api_app(engine, watchdog, state, auth_token=auth_token, host=cfg.host)
     runner = web.AppRunner(app, access_log=None)
     await runner.setup()
     site = web.TCPSite(runner, cfg.host, cfg.port)
     await site.start()
-    log.info("Trading API listening on http://%s:%d/api/status", cfg.host, cfg.port)
+    log.info("Trading API listening on http://%s:%d/api/terminal", cfg.host, cfg.port)
     try:
         await stop.wait()
     finally:

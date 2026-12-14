@@ -221,7 +221,10 @@ class Tracker:
             tasks.append(asyncio.create_task(self.trading.run(stop), name="trading"))
         if cfg.api.enabled:
             tasks.append(asyncio.create_task(
-                serve_api(cfg.api, self.trading, self.kol_watchdog, self.state, stop), name="api"))
+                serve_api(cfg.api, self.trading, self.kol_watchdog, self.state, stop,
+                          auth_token=cfg.secrets.api_auth_token),
+                name="api",
+            ))
 
         if cfg.alerts.startup_message:
             parts = [n for n, on in (

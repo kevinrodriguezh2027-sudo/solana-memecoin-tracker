@@ -122,14 +122,23 @@ class State:
                 :kol_handle, :kol_tweet_id, :kol_url
             )
             ON CONFLICT(mint) DO UPDATE SET
+                symbol = excluded.symbol,
+                strategy = excluded.strategy,
+                mode = excluded.mode,
                 status = excluded.status,
+                alpha_score = excluded.alpha_score,
+                entry_sol = excluded.entry_sol,
                 remaining_cost_sol = excluded.remaining_cost_sol,
                 realized_sol = excluded.realized_sol,
                 token_amount = excluded.token_amount,
+                initial_token_amount = excluded.initial_token_amount,
+                entry_price_usd = excluded.entry_price_usd,
                 current_price_usd = excluded.current_price_usd,
                 peak_price_usd = excluded.peak_price_usd,
+                entry_liquidity_usd = excluded.entry_liquidity_usd,
                 tp1_hit = excluded.tp1_hit,
                 tp2_hit = excluded.tp2_hit,
+                opened_at = excluded.opened_at,
                 closed_at = excluded.closed_at,
                 close_reason = excluded.close_reason,
                 kol_handle = excluded.kol_handle,

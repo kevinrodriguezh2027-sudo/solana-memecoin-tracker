@@ -120,13 +120,27 @@ class TradingEngine:
         self.get_sol_usd = get_sol_usd
         self.kill_switch = False
         self._positions: dict[str, Position] = {}
+        self._mint_locks: dict[str, asyncio.Lock] = {}
         self._whale_hits: dict[str, set[str]] = {}
         self._kol_hits: dict[str, set[str]] = {}
         self._load_open_positions()
 
+    def _mint_lock(self, mint: str) -> asyncio.Lock:
+        lock = self._mint_locks.get(mint)
+        if lock is None:
+            lock = asyncio.Lock()
+            self._mint_locks[mint] = lock
+        return lock
+
     def _load_open_positions(self) -> None:
         for row in self.state.load_positions(status="open"):
             pos = Position.from_db_row(row)
+            if pos.mode != self.cfg.mode:
+                log.warning(
+                    "Skipping open %s position %s (%s) while running in %s mode",
+                    pos.mode, pos.symbol, pos.mint, self.cfg.mode,
+                )
+                continue
             self._positions[pos.mint] = pos
             if pos.kol_tweet_id and pos.kol_handle:
                 self.kol_watchdog.watch(pos.mint, pos.kol_tweet_id, pos.kol_handle, pos.kol_url or "")
@@ -163,12 +177,21 @@ class TradingEngine:
         return sum(float(t["pnl_sol"] or 0.0) for t in trades if t["side"] == "SELL" and t["ts"] >= cutoff)
 
     def _available_bankroll_sol(self) -> float:
-        all_pos = [Position.from_db_row(r) for r in self.state.load_positions()]
-        realized_net = sum((p.realized_sol - p.entry_sol) for p in all_pos if p.status == "closed")
-        locked = sum(p.remaining_cost_sol for p in self.open_positions())
-        return max(0.0, self.cfg.starting_bankroll_sol + realized_net - locked)
+        all_pos = [Position.from_db_row(r) for r in self.state.load_positions() if r.get("mode") == self.cfg.mode]
+        net_cash_flow = sum(p.realized_sol - p.entry_sol for p in all_pos)
+        return max(0.0, self.cfg.starting_bankroll_sol + net_cash_flow)
 
     async def consider_entry(
+        self,
+        ev: Evaluation,
+        *,
+        kol_post: SocialPost | None = None,
+        wallet_buy: WalletBuy | None = None,
+    ) -> Position | None:
+        async with self._mint_lock(ev.mint):
+            return await self._consider_entry_locked(ev, kol_post=kol_post, wallet_buy=wallet_buy)
+
+    async def _consider_entry_locked(
         self,
         ev: Evaluation,
         *,
@@ -281,6 +304,20 @@ class TradingEngine:
         return pos
 
     async def sell_fraction(
+        self,
+        mint: str,
+        fraction: float,
+        reason: str,
+        *,
+        current_price_usd: float | None = None,
+        emergency: bool = False,
+    ) -> ExecutionResult | None:
+        async with self._mint_lock(mint):
+            return await self._sell_fraction_locked(
+                mint, fraction, reason, current_price_usd=current_price_usd, emergency=emergency,
+            )
+
+    async def _sell_fraction_locked(
         self,
         mint: str,
         fraction: float,

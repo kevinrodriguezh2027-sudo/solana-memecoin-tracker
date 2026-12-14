@@ -262,6 +262,7 @@ class Secrets:
     helius_webhook_auth: str = ""
     j7_jwt: str = ""
     trading_wallet_private_key: str = ""
+    api_auth_token: str = ""
 
     @property
     def rpc_url(self) -> str:
@@ -304,6 +305,7 @@ def load_secrets(env_file: str | None = None, override: bool = False) -> Secrets
         helius_webhook_auth=os.getenv("HELIUS_WEBHOOK_AUTH", "").strip(),
         j7_jwt=os.getenv("J7_JWT", "").strip(),
         trading_wallet_private_key=os.getenv("TRADING_WALLET_PRIVATE_KEY", "").strip(),
+        api_auth_token=os.getenv("API_AUTH_TOKEN", "").strip(),
     )
 
 

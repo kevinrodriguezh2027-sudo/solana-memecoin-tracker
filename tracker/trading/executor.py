@@ -1,6 +1,7 @@
 """Order execution adapters: PaperExecutor (live quotes, zero real SOL risk) & JupiterLiveExecutor."""
 from __future__ import annotations
 
+import asyncio
 import base64
 import logging
 import time
@@ -41,6 +42,8 @@ class PaperExecutor:
         self.client = client
         self.slippage_bps = slippage_bps
         self.priority_fee_sol = priority_fee_lamports / 1_000_000_000
+        # Maps mint -> (raw_units_per_ui_token) so Jupiter raw quotes & DexScreener UI fallbacks never mix units
+        self._raw_per_ui: dict[str, float] = {}
 
     async def buy(
         self,
@@ -56,7 +59,22 @@ class PaperExecutor:
             tokens_raw = float(q["outAmount"])
             impact = abs(float(q.get("priceImpactPct") or 0.0)) * 100.0
             eff_sol = sol_amount + self.priority_fee_sol
-            price_usd = (eff_sol * sol_usd / tokens_raw) if (sol_usd and tokens_raw > 0) else fallback_price_usd
+            if fallback_price_usd and fallback_price_usd > 0 and sol_usd and sol_usd > 0:
+                ui_tokens = (sol_amount * sol_usd) / fallback_price_usd
+                if ui_tokens > 0 and tokens_raw > 0:
+                    self._raw_per_ui[mint] = tokens_raw / ui_tokens
+                return ExecutionResult(
+                    ok=True,
+                    mode="paper",
+                    side="BUY",
+                    mint=mint,
+                    sol_amount=eff_sol,
+                    token_amount=ui_tokens,
+                    price_usd=fallback_price_usd,
+                    slippage_pct=round(impact, 2),
+                    tx_sig=f"paper-buy-{int(time.time() * 1000)}",
+                )
+            self._raw_per_ui[mint] = 1.0
             return ExecutionResult(
                 ok=True,
                 mode="paper",
@@ -64,7 +82,7 @@ class PaperExecutor:
                 mint=mint,
                 sol_amount=eff_sol,
                 token_amount=tokens_raw,
-                price_usd=fallback_price_usd or price_usd,
+                price_usd=fallback_price_usd,
                 slippage_pct=round(impact, 2),
                 tx_sig=f"paper-buy-{int(time.time() * 1000)}",
             )
@@ -74,6 +92,7 @@ class PaperExecutor:
             sim_slip = 0.015
             fill_price = fallback_price_usd * (1.0 + sim_slip)
             tokens = (sol_amount * sol_usd) / fill_price
+            self._raw_per_ui.pop(mint, None)
             return ExecutionResult(
                 ok=True,
                 mode="paper",
@@ -102,10 +121,12 @@ class PaperExecutor:
         emergency: bool = False,
     ) -> ExecutionResult:
         slip_bps = max(self.slippage_bps, 1500) if emergency else self.slippage_bps
-        raw_int = int(token_amount)
+        scale = self._raw_per_ui.get(mint)
         q = None
-        if raw_int >= 100:  # raw integer token units from Jupiter buy quote
-            q = await _jupiter_quote(self.client, mint, SOL_MINT, raw_int, slippage_bps=slip_bps)
+        if scale is not None and scale > 0:
+            raw_int = int(token_amount * scale)
+            if raw_int >= 1:
+                q = await _jupiter_quote(self.client, mint, SOL_MINT, raw_int, slippage_bps=slip_bps)
         if q is not None:
             sol_out = max(0.0, int(q["outAmount"]) / 1_000_000_000 - self.priority_fee_sol)
             impact = abs(float(q.get("priceImpactPct") or 0.0)) * 100.0
@@ -211,6 +232,12 @@ class JupiterLiveExecutor:
                 "sendTransaction",
                 [signed_b64, {"encoding": "base64", "skipPreflight": True, "maxRetries": 3}],
             )
+            confirmed, err_msg = await self._confirm_signature(str(sig))
+            if not confirmed:
+                return ExecutionResult(
+                    False, "live", side, mint, 0.0, 0.0, price_usd, 0.0,
+                    tx_sig=str(sig), error=err_msg or "swap transaction did not confirm on-chain",
+                )
         except (RpcError, Exception) as e:
             return ExecutionResult(False, "live", side, mint, 0.0, 0.0, price_usd, 0.0, error=str(e))
 
@@ -226,6 +253,23 @@ class JupiterLiveExecutor:
             slippage_pct=round(impact, 2),
             tx_sig=str(sig),
         )
+
+    async def _confirm_signature(self, sig: str, timeout_sec: float = 20.0) -> tuple[bool, str]:
+        """Poll getSignatureStatuses until confirmed/finalized or on-chain error/timeout."""
+        deadline = time.monotonic() + timeout_sec
+        while time.monotonic() < deadline:
+            try:
+                res = await self.rpc.call("getSignatureStatuses", [[sig], {"searchTransactionHistory": True}])
+                val = (res.get("value") or [None])[0] if isinstance(res, dict) else None
+                if isinstance(val, dict):
+                    if val.get("err") is not None:
+                        return False, f"on-chain tx error: {val['err']}"
+                    if val.get("confirmationStatus") in ("confirmed", "finalized"):
+                        return True, ""
+            except RpcError as e:
+                log.debug("getSignatureStatuses poll failed for %s: %s", sig, e)
+            await asyncio.sleep(1.0)
+        return False, f"tx {sig} not confirmed within {timeout_sec:.0f}s"
 
     async def buy(
         self,
