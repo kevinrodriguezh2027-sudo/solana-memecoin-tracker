@@ -30,7 +30,7 @@ class LiveFeedStore:
         p = ev.pair
         now_ms = int(time.time() * 1000)
         status = "passed" if ev.passed else ("deferred" if ev.retryable else "rejected")
-        reasons = [f"{c.name}: {c.detail}" for c in ev.failed]
+        reasons = [f"{c.name}: {c.detail}" for c in ev.checks if not c.passed]
         reason = "; ".join(reasons[:2]) if reasons else None
 
         mint_revoked = next((c.passed for c in ev.checks if c.name == "mint_authority"), None)
