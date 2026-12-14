@@ -9,6 +9,11 @@ discovery:
       - https://api.dexscreener.com/token-profiles/latest/v1
       - https://api.dexscreener.com/token-boosts/latest/v1
       - https://api.dexscreener.com/community-takeovers/latest/v1
+  gmgn:
+    enabled: true
+    poll_interval_sec: 30
+    timeframe: 5m
+    limit: 25
   helius_ws:
     # Needs HELIUS_API_KEY. Streams program logs and picks up pools the moment they are created.
     enabled: true
@@ -37,7 +42,12 @@ filters:
   require_freeze_authority_revoked: true
   min_liquidity_usd: 7500
   max_liquidity_usd: null
+  # Early market-cap sweet spot (null = disabled)
+  min_market_cap_usd: 15000
+  max_market_cap_usd: 1500000
   max_top10_holders_pct: 30
+  # Catches single whale stockpiling supply waiting to dump
+  max_single_holder_pct: 10
   min_age_minutes: 5
   max_age_minutes: 1440
   min_volume_h1_usd: 5000
@@ -46,6 +56,8 @@ filters:
   min_liquidity_to_fdv: 0.05
   # 1h volume divided by liquidity. Far above the pool size is usually bots trading with themselves.
   max_volume_to_liquidity_h1: 20
+  # Estimated wash-trading % ceiling (rejects fake self-trading volume)
+  max_wash_trading_pct: 45
   # RugCheck report (free, no key). A token with no report is deferred, never passed.
   rugcheck:
     enabled: true
@@ -54,6 +66,18 @@ filters:
     max_creator_pct: 3        # supply the deployer still holds
     max_insider_pct: 10       # supply held by linked (bundled) wallet networks
     reject_danger_flags: true # any RugCheck "danger" level risk
+  # GMGN dev-dump, bundler/sniper, and smart-money intelligence
+  gmgn:
+    enabled: true
+    max_dev_sold_pct: 15      # rejects early dev dumps (e.g. dev sold 32% within 3m)
+    dev_dump_window_min: 10
+    max_bundled_pct: 15       # rejects bundled/sniper stockpiling
+  # Live Jupiter round-trip buy+sell honeypot simulator
+  honeypot:
+    enabled: true
+    probe_sol: 0.1
+    max_roundtrip_loss_pct: 12
+    slippage_bps: 500
   # Token-2022 extensions that let the creator take or lock your tokens
   reject_token2022_extensions:
     - permanentDelegate
@@ -93,8 +117,13 @@ social:
     hosts:
       - https://nyc.j7tracker.io
       - https://dfw.j7tracker.io
-    events: [tweet, tweet_update, external_message]
+    events: [tweet, tweet_update, tweet_delete, delete, external_message]
     refresh_before_expiry_min: 60
+  kol_watchdog:
+    enabled: true
+    poll_interval_sec: 5
+    liquidate_on_delete: true
+    liquidate_on_unavailable: true
   filters:
     # X handles to always alert on (without @)
     handles:
@@ -108,6 +137,45 @@ social:
     ignore_types: [RETWEET]
     # Run the token filters on contract addresses found in posts and show the result
     evaluate_contract_addresses: true
+
+trading:
+  enabled: true
+  # paper = live market quotes + full P&L accounting with zero real SOL risk
+  # live  = real Jupiter swaps signed with TRADING_WALLET_PRIVATE_KEY in .env
+  mode: paper
+  starting_bankroll_sol: 10.0
+  base_position_sol: 0.25
+  max_position_sol: 1.0
+  max_open_positions: 5
+  daily_loss_limit_sol: 1.5
+  min_alpha_score: 60
+  hold_narrative_threshold: 78
+  slippage_bps: 500
+  priority_fee_lamports: 100000
+  monitor_interval_sec: 5
+  emergency_lp_drop_pct: 25
+  momentum_stall_buy_ratio: 0.38
+  scalp:
+    tp1_pct: 35
+    tp1_sell_fraction: 0.50
+    tp2_pct: 80
+    tp2_sell_fraction: 0.30
+    trailing_stop_pct: 15
+    hard_stop_loss_pct: 18
+    max_hold_minutes: 25
+  hold:
+    tp1_pct: 60
+    tp1_sell_fraction: 0.35
+    tp2_pct: 150
+    tp2_sell_fraction: 0.35
+    trailing_stop_pct: 25
+    hard_stop_loss_pct: 25
+    max_hold_minutes: null
+
+api:
+  enabled: true
+  host: 127.0.0.1
+  port: 8787
 
 alerts:
   telegram:
