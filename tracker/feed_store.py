@@ -88,7 +88,7 @@ class LiveFeedStore:
             "tokenAmount": buy.token_amount,
             "sol": buy.sol_spent,
             "usd": round(buy.sol_spent * self.sol_usd, 2) if self.sol_usd else None,
-            "ts": int((buy.timestamp or time.time()) * 1000),
+            "ts": int((buy.block_time or time.time()) * 1000),
             "signature": buy.signature,
         }
         self._trades.appendleft(item)
@@ -96,13 +96,14 @@ class LiveFeedStore:
 
     def record_social_post(self, post: SocialPost, matched_handle: bool, matched_keywords: list[str], cas: list[str]) -> None:
         ev_type = post.event if post.event in ("tweet", "tweet_update", "external_message") else "tweet"
+        handle = post.handle or "unknown"
         item = {
             "id": post.id,
             "event": ev_type,
-            "handle": post.author_handle or "unknown",
-            "displayName": post.author_name or post.author_handle or "unknown",
+            "handle": handle,
+            "displayName": handle,
             "text": post.text,
-            "createdAt": int((post.created_at or time.time()) * 1000),
+            "createdAt": int(time.time() * 1000),
             "url": post.url,
             "matchedHandle": matched_handle,
             "matchedKeywords": matched_keywords,

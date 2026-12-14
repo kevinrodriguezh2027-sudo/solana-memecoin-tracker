@@ -170,6 +170,9 @@ class Tracker:
             except Exception:
                 log.exception("evaluating bought token %s failed", buy.mint)
         await self.alerter.send(wallet_buy_alert(buy, ev, await self.sol_usd()))
+        sym = ev.pair.symbol if (ev and ev.pair) else buy.mint[:6]
+        self.feed.record_wallet_buy(buy, symbol=sym)
+        self.feed.record_alert("whale", f"{buy.label or buy.wallet[:6]} bought {sym}", f"{buy.sol_spent:.2f} SOL", mint=buy.mint)
         if ev is not None and ev.passed:
             await self.trading.consider_entry(ev, wallet_buy=buy)
 
@@ -202,6 +205,10 @@ class Tracker:
                 except Exception:
                     log.exception("evaluating %s from post %s failed", ca, post.id)
         await self.alerter.send(social_alert(post, reasons, cas, evals))
+        matched_handle = any(r.startswith("handle") for r in reasons)
+        matched_kw = [r.split(":", 1)[1].strip() for r in reasons if ":" in r and not r.startswith("handle")]
+        self.feed.record_social_post(post, matched_handle, matched_kw, cas)
+        self.feed.record_alert("social", f"{who} posted", post.text[:140], mint=cas[0] if cas else None)
         for ca, ev in evals.items():
             if ev.passed:
                 await self.trading.consider_entry(ev, kol_post=post)
