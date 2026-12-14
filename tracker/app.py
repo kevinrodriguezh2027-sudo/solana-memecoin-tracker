@@ -207,8 +207,14 @@ class Tracker:
                 except Exception:
                     log.exception("evaluating %s from post %s failed", ca, post.id)
         await self.alerter.send(social_alert(post, reasons, cas, evals))
-        matched_handle = any(r.startswith("handle") for r in reasons)
-        matched_kw = [r.split(":", 1)[1].strip() for r in reasons if ":" in r and not r.startswith("handle")]
+        matched_handle = any(r.startswith("watched ") for r in reasons)
+        matched_kw = [
+            kw.strip()
+            for r in reasons
+            if r.startswith("keywords ")
+            for kw in r[len("keywords "):].split(",")
+            if kw.strip()
+        ]
         self.feed.record_social_post(post, matched_handle, matched_kw, cas)
         self.feed.record_alert("social", f"{who} posted", post.text[:140], mint=cas[0] if cas else None)
         for ca, ev in evals.items():
