@@ -239,12 +239,16 @@ const DEMO_TERMINAL: TerminalPayload = {
 
 function apiBase(): string {
   const explicit = process.env.NEXT_PUBLIC_TRADING_API?.trim();
-  if (explicit) return explicit.replace(/\/+$/, "");
-  return "/bot-api";
+  if (explicit) {
+    const clean = explicit.replace(/\/+$/, "");
+    return clean.endsWith("/api") ? clean : `${clean}/api`;
+  }
+  return process.env.NODE_ENV === "development" ? "/bot-api" : "http://127.0.0.1:8787/api";
 }
 
 function authHeaders(): HeadersInit {
-  const tok = process.env.NEXT_PUBLIC_TRADING_API_TOKEN?.trim();
+  if (typeof window === "undefined") return {};
+  const tok = window.sessionStorage.getItem("trading_api_token")?.trim();
   return tok ? { Authorization: `Bearer ${tok}` } : {};
 }
 

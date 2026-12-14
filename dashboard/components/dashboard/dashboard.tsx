@@ -74,6 +74,18 @@ export function Dashboard() {
         onOpenSettings={() => setSettingsOpen(true)}
       />
 
+      {trading.actionError && (
+        <div
+          role="alert"
+          className="flex shrink-0 items-center justify-between gap-2 border-b border-negative/40 bg-negative-soft px-3.5 py-1.5 text-xs text-negative-text"
+        >
+          <span className="truncate">{trading.actionError}</span>
+          <button type="button" onClick={trading.clearError} className="shrink-0 font-mono text-[10px] underline">
+            Dismiss
+          </button>
+        </div>
+      )}
+
       <main className="flex min-h-0 flex-1 flex-col gap-2.5 p-2.5 pl-[max(0.625rem,env(safe-area-inset-left))] pr-[max(0.625rem,env(safe-area-inset-right))] xl:grid xl:grid-cols-[minmax(0,1fr)_22.5rem] xl:gap-3 xl:p-3">
         {/* Left main terminal workspace */}
         <div
