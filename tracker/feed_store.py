@@ -26,10 +26,10 @@ class LiveFeedStore:
     def _push_event(self, ev: dict[str, Any]) -> None:
         self._events.append((int(time.time() * 1000), ev))
 
-    def record_evaluation(self, ev: Evaluation, source: str) -> None:
+    def record_evaluation(self, ev: Evaluation, source: str, *, status: str | None = None) -> None:
         p = ev.pair
         now_ms = int(time.time() * 1000)
-        status = "passed" if ev.passed else ("deferred" if ev.retryable else "rejected")
+        resolved_status = status or ("passed" if ev.passed else ("deferred" if ev.retryable else "rejected"))
         reasons = [f"{c.name}: {c.detail}" for c in ev.checks if not c.passed]
         reason = "; ".join(reasons[:2]) if reasons else None
 
@@ -46,7 +46,7 @@ class LiveFeedStore:
             "mint": ev.mint,
             "symbol": p.symbol if p else ev.mint[:6],
             "name": p.name if p else ev.mint[:8],
-            "status": status,
+            "status": resolved_status,
             "reason": reason,
             "source": source,
             "discoveredAt": prev["discoveredAt"] if prev else now_ms,

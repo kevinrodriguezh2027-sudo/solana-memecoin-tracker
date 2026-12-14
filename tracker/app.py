@@ -90,21 +90,23 @@ class Tracker:
     async def process(self, cand: Candidate) -> Evaluation:
         ev = await self.evaluator.evaluate(cand)
         log_evaluation(ev)
-        self.feed.record_evaluation(ev, cand.source)
         checks_done = (self.state.token_status(cand.mint) or ("", 0))[1] + 1
         if ev.passed:
+            self.feed.record_evaluation(ev, cand.source, status="passed")
             self.state.record_token(cand.mint, "accepted", ev.summary(), cand.source)
             await self.alerter.send(token_alert(ev))
             sym = ev.pair.symbol if ev.pair else cand.mint[:6]
             self.feed.record_alert("token", f"PASSED {sym}", ev.summary(), mint=cand.mint)
             await self.trading.consider_entry(ev)
         elif ev.retryable and checks_done < self.cfg.filters.max_rechecks:
+            self.feed.record_evaluation(ev, cand.source, status="deferred")
             self.state.record_token(cand.mint, "pending", ev.summary(), cand.source)
             self._rechecks[cand.mint] = time.time() + self.cfg.filters.recheck_interval_sec
             self._recheck_sources[cand.mint] = cand
         else:
             if ev.retryable:
                 log.info("REJECT %s: still failing after %d checks", cand.mint, checks_done)
+            self.feed.record_evaluation(ev, cand.source, status="rejected")
             self.state.record_token(cand.mint, "rejected", ev.summary(), cand.source)
         return ev
 
