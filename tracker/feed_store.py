@@ -169,7 +169,7 @@ class LiveFeedStore:
             "config": {
                 "filters": {
                     "minLiquidityUsd": c.filters.min_liquidity_usd,
-                    "maxTop10Pct": c.filters.max_top10_holder_pct,
+                    "maxTop10Pct": c.filters.max_top10_holders_pct,
                     "minAgeMin": c.filters.min_age_minutes,
                     "maxAgeMin": c.filters.max_age_minutes,
                     "minVolumeH1Usd": c.filters.min_volume_h1_usd,
