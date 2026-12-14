@@ -10,6 +10,7 @@ from dataclasses import asdict
 from aiohttp import web
 
 from .config import ApiConfig
+from .feed_store import LiveFeedStore
 from .social.kol_watchdog import KolWatchdog
 from .state import State
 from .trading.engine import TradingEngine
@@ -78,10 +79,25 @@ def build_api_app(
     watchdog: KolWatchdog,
     state: State,
     *,
+    feed: LiveFeedStore | None = None,
     auth_token: str = "",
     host: str = "127.0.0.1",
 ) -> web.Application:
     app = web.Application(middlewares=[_cors_middleware, _make_auth_middleware(auth_token, host)])
+
+    async def snapshot(_req: web.Request) -> web.Response:
+        if feed is None:
+            return web.json_response({"tokens": [], "posts": [], "trades": [], "alerts": [], "solUsd": None, "config": {}})
+        return web.json_response(feed.snapshot())
+
+    async def events(req: web.Request) -> web.Response:
+        if feed is None:
+            return web.json_response([])
+        try:
+            since = int(req.query.get("since", "0"))
+        except ValueError:
+            since = 0
+        return web.json_response(feed.events_since(since))
 
     async def status(_req: web.Request) -> web.Response:
         return web.json_response(engine.stats())
@@ -125,6 +141,8 @@ def build_api_app(
             engine.kill_switch = not engine.kill_switch
         return web.json_response({"kill_switch": engine.kill_switch})
 
+    app.router.add_get("/api/snapshot", snapshot)
+    app.router.add_get("/api/events", events)
     app.router.add_get("/api/status", status)
     app.router.add_get("/api/terminal", terminal)
     app.router.add_get("/api/positions", positions)
@@ -142,9 +160,10 @@ async def serve_api(
     state: State,
     stop: asyncio.Event,
     *,
+    feed: LiveFeedStore | None = None,
     auth_token: str = "",
 ) -> None:
-    app = build_api_app(engine, watchdog, state, auth_token=auth_token, host=cfg.host)
+    app = build_api_app(engine, watchdog, state, feed=feed, auth_token=auth_token, host=cfg.host)
     runner = web.AppRunner(app, access_log=None)
     await runner.setup()
     site = web.TCPSite(runner, cfg.host, cfg.port)

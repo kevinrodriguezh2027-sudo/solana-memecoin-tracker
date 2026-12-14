@@ -14,6 +14,7 @@ from .config import Config
 from .discovery.dexscreener import DexScreener, poll_dexscreener
 from .discovery.gmgn_feed import poll_gmgn
 from .discovery.helius_ws import stream_new_pools
+from .feed_store import LiveFeedStore
 from .filters.pipeline import TokenEvaluator, log_evaluation
 from .http import HttpError, request_json
 from .models import Candidate, Evaluation, SocialPost, WalletBuy
@@ -41,6 +42,7 @@ class Tracker:
         self.dex = DexScreener(client)
         self.rpc = SolanaRpc(client, cfg.secrets.rpc_url)
         self.evaluator = TokenEvaluator(cfg.filters, self.dex, self.rpc)
+        self.feed = LiveFeedStore(cfg)
         self.social_filter = SocialFilter(cfg.social.filters)
         self.kol_watchdog = KolWatchdog(cfg.social.kol_watchdog, client, self._on_kol_deleted)
         if cfg.trading.mode == "live":
@@ -88,10 +90,13 @@ class Tracker:
     async def process(self, cand: Candidate) -> Evaluation:
         ev = await self.evaluator.evaluate(cand)
         log_evaluation(ev)
+        self.feed.record_evaluation(ev, cand.source)
         checks_done = (self.state.token_status(cand.mint) or ("", 0))[1] + 1
         if ev.passed:
             self.state.record_token(cand.mint, "accepted", ev.summary(), cand.source)
             await self.alerter.send(token_alert(ev))
+            sym = ev.pair.symbol if ev.pair else cand.mint[:6]
+            self.feed.record_alert("token", f"PASSED {sym}", ev.summary(), mint=cand.mint)
             await self.trading.consider_entry(ev)
         elif ev.retryable and checks_done < self.cfg.filters.max_rechecks:
             self.state.record_token(cand.mint, "pending", ev.summary(), cand.source)
@@ -133,14 +138,26 @@ class Tracker:
     # ---- wallets ----
     async def sol_usd(self) -> float | None:
         if self._sol_price and time.time() - self._sol_price[1] < 60:
+            self.feed.sol_usd = self._sol_price[0]
             return self._sol_price[0]
         try:
             data = await request_json(self.client, "GET", SOL_PRICE_URL, retries=1)
             price = float(next(iter(data.values()))["usdPrice"])
             self._sol_price = (price, time.time())
+            self.feed.sol_usd = price
             return price
         except (HttpError, StopIteration, KeyError, TypeError, ValueError):
-            return self._sol_price[0] if self._sol_price else None
+            pass
+        # Fallback to live DexScreener WSOL pair so SOL price is always real mainnet data
+        try:
+            pair = await self.dex.best_pair("So11111111111111111111111111111111111111112")
+            if pair and pair.price_usd:
+                self._sol_price = (pair.price_usd, time.time())
+                self.feed.sol_usd = pair.price_usd
+                return pair.price_usd
+        except Exception:
+            pass
+        return self._sol_price[0] if self._sol_price else None
 
     async def on_wallet_buy(self, buy: WalletBuy) -> None:
         self.trading.record_whale_buy(buy)
@@ -222,9 +239,12 @@ class Tracker:
         if cfg.api.enabled:
             tasks.append(asyncio.create_task(
                 serve_api(cfg.api, self.trading, self.kol_watchdog, self.state, stop,
-                          auth_token=cfg.secrets.api_auth_token),
+                          feed=self.feed, auth_token=cfg.secrets.api_auth_token),
                 name="api",
             ))
+
+        # Prime live SOL/USD price immediately so the dashboard never shows a stale/missing SOL price
+        await self.sol_usd()
 
         if cfg.alerts.startup_message:
             parts = [n for n, on in (

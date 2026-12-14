@@ -10,7 +10,10 @@ const nextConfig: NextConfig = {
     ? {
         async rewrites() {
           const target = (process.env.TRADING_API_INTERNAL || "http://127.0.0.1:8787").replace(/\/+$/, "");
-          return [{ source: "/bot-api/:path*", destination: `${target}/api/:path*` }];
+          return [
+            { source: "/bot-api/:path*", destination: `${target}/api/:path*` },
+            { source: "/api/:path*", destination: `${target}/api/:path*` },
+          ];
         },
       }
     : {}),
