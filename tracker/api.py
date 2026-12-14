@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import hmac
 import logging
+import time
 from dataclasses import asdict
 
 from aiohttp import web
@@ -68,7 +69,7 @@ def _equity_curve(engine: TradingEngine, state: State) -> list[dict]:
     stats = engine.stats()
     live_bal = round(start + float(stats["total_pnl_sol"]), 4)
     if len(points) == 1 or abs(points[-1]["balance_sol"] - live_bal) > 1e-4:
-        points.append({"ts": int(asyncio.get_event_loop().time() * 1000), "balance_sol": live_bal, "label": "Now"})
+        points.append({"ts": int(time.time() * 1000), "balance_sol": live_bal, "label": "Now"})
     return points
 
 

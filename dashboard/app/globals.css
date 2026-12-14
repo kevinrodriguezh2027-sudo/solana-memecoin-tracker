@@ -10,19 +10,6 @@
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-sans);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -54,71 +41,58 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) * 1.4);
   --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
 :root {
   color-scheme: dark;
 
-  /* Primitives */
-  --charcoal-950: #090b10;
-  --navy-900: #10141c;
-  --navy-850: #161b25;
-  --navy-800: #1d2330;
-  --navy-700: #2a3242;
-  --steel-500: #6b7484;
-  --steel-400: #8b94a5;
-  --steel-blue-400: #8fa3c4;
-  --white-100: #e7e9ee;
-  --green-500: #3f9d72;
-  --red-500: #c45c5c;
-  --red-400: #d67878;
+  /* ATHENS Obsidian Terminal Palette */
+  --obsidian-950: #000000;
+  --obsidian-900: #0a0a0a;
+  --obsidian-850: #111111;
+  --obsidian-800: #151515;
+  --obsidian-750: #1c1c1c;
+  --obsidian-700: #2f2f2f;
+  --ink-100: #f5f5f5;
+  --ink-400: #a3a3a3;
+  --ink-500: #858585;
+  --up: #37c091;
+  --up-dim: #0d2219;
+  --down: #e1576b;
+  --down-dim: #2a1219;
+  --ice: #5cc8ff;
+  --ice-dim: #0d2331;
 
-  /* Roles */
-  --background: var(--charcoal-950);
-  --foreground: var(--white-100);
-  --card: var(--navy-900);
-  --card-foreground: var(--white-100);
-  --surface-raised: var(--navy-850);
-  --popover: var(--navy-900);
-  --popover-foreground: var(--white-100);
-  --primary: var(--white-100);
-  --primary-foreground: var(--charcoal-950);
-  --secondary: var(--navy-800);
-  --secondary-foreground: var(--white-100);
-  --muted: var(--navy-850);
-  --muted-foreground: var(--steel-400);
-  --faint: var(--steel-500);
-  --accent: var(--navy-800);
-  --accent-foreground: var(--white-100);
-  --border: var(--navy-800);
-  --border-strong: var(--navy-700);
-  --input: var(--navy-700);
-  --ring: var(--steel-blue-400);
-  --positive: var(--green-500);
-  --positive-soft: color-mix(in oklab, var(--green-500) 14%, var(--navy-900));
-  --negative: var(--red-500);
-  /* #c45c5c measures 4.42:1 on the card surface; small text uses this lighter step (5.99:1) */
-  --negative-text: var(--red-400);
-  --negative-soft: color-mix(in oklab, var(--red-500) 14%, var(--navy-900));
-  --destructive: var(--red-500);
-  --highlight: var(--steel-blue-400);
-  --highlight-soft: color-mix(in oklab, var(--steel-blue-400) 9%, var(--navy-900));
-  --chart-1: var(--green-500);
-  --chart-2: var(--steel-blue-400);
-  --chart-3: var(--steel-400);
-  --chart-4: var(--red-500);
-  --chart-5: var(--navy-700);
-  --radius: 0.25rem;
-  --sidebar: var(--navy-900);
-  --sidebar-foreground: var(--white-100);
-  --sidebar-primary: var(--white-100);
-  --sidebar-primary-foreground: var(--charcoal-950);
-  --sidebar-accent: var(--navy-800);
-  --sidebar-accent-foreground: var(--white-100);
-  --sidebar-border: var(--navy-800);
-  --sidebar-ring: var(--steel-blue-400);
+  /* Semantic Roles */
+  --background: var(--obsidian-950);
+  --foreground: var(--ink-100);
+  --card: var(--obsidian-900);
+  --card-foreground: var(--ink-100);
+  --surface-raised: var(--obsidian-800);
+  --popover: var(--obsidian-900);
+  --popover-foreground: var(--ink-100);
+  --primary: var(--ink-100);
+  --primary-foreground: var(--obsidian-950);
+  --secondary: var(--obsidian-800);
+  --secondary-foreground: var(--ink-100);
+  --muted: var(--obsidian-850);
+  --muted-foreground: var(--ink-400);
+  --faint: var(--ink-500);
+  --accent: var(--obsidian-800);
+  --accent-foreground: var(--ink-100);
+  --border: var(--obsidian-750);
+  --border-strong: var(--obsidian-700);
+  --input: var(--obsidian-700);
+  --ring: var(--ice);
+  --positive: var(--up);
+  --positive-soft: var(--up-dim);
+  --negative: var(--down);
+  --negative-text: #f07b8c;
+  --negative-soft: var(--down-dim);
+  --destructive: var(--down);
+  --highlight: var(--ice);
+  --highlight-soft: var(--ice-dim);
+  --radius: 0.375rem;
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
@@ -131,6 +105,7 @@
   html {
     @apply font-sans antialiased;
     -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
   }
   body {
     @apply bg-background text-foreground;
@@ -139,13 +114,15 @@
     font-size: 0.8125rem;
     line-height: 1.45;
   }
-  button,
+  button:not(:disabled),
   a,
-  [role="button"] {
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
     touch-action: manipulation;
   }
   ::selection {
-    background: color-mix(in oklab, var(--steel-blue-400) 35%, transparent);
+    background: color-mix(in srgb, var(--ice) 30%, transparent);
+    color: var(--ink-100);
   }
 }
 
@@ -156,20 +133,20 @@
     font-feature-settings: "zero" 0;
   }
   .label {
-    font-size: 0.6875rem;
+    font-size: 0.65rem;
     line-height: 1.2;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
     font-weight: 500;
     color: var(--muted-foreground);
   }
   .scroll-thin {
     scrollbar-width: thin;
-    scrollbar-color: var(--navy-700) transparent;
+    scrollbar-color: var(--obsidian-700) transparent;
     overscroll-behavior: contain;
   }
   .row-enter {
-    animation: row-enter 240ms var(--ease-out);
+    animation: row-enter 220ms var(--ease-out);
   }
 }
 
